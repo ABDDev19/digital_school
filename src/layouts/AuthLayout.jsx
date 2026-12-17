@@ -25,7 +25,7 @@ export default function AuthLayout({ children }) {
       </div>
       <LocalizedText>{children}</LocalizedText>
       <div className="auth-bottom">
-        <Link to="/"><LocalizedText>{localizeCopy(language, "← Back to Digital School")}</LocalizedText></Link>
+        <Link to="/"><LocalizedText>{localizeCopy(language, "← Back to Little Academy")}</LocalizedText></Link>
         <LanguagePicker small />
       </div>
     </div>

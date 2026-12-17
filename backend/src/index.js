@@ -9,6 +9,7 @@ import { errorHandler, notFound } from "./lib/errors.js";
 import adminRouter from "./routes/admin.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import contentRouter from "./routes/content.routes.js";
+import libraryRouter from "./routes/library.routes.js";
 import publicRouter from "./routes/public.routes.js";
 
 const app = express();
@@ -42,6 +43,7 @@ app.get("/api/health", async (req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api", libraryRouter);
 app.use("/api/content", publicRouter);
 app.use("/api/admin/content", contentRouter);
 app.use("/api/admin", adminRouter);

@@ -9,15 +9,19 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
     "react-router-dom": "latest"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^5.0.0",
     "@tailwindcss/vite": "latest",
+    "@vitejs/plugin-react": "^5.0.0",
     "tailwindcss": "latest",
     "vite": "^7.0.0"
+  },
+  "overrides": {
+    "zod": "4.6.7"
   }
 }

@@ -74,7 +74,8 @@ import Toggle from "../components/Toggle.jsx";
 import AuthLayout from "../layouts/AuthLayout.jsx";
 
 export function RoleGate({ role }) {
-  const { user } = useApp();
+  const { user, authReady } = useApp();
+  if (!authReady) return <div className="grid min-h-screen place-items-center text-sm text-[#766b86]" role="status">Loading your account…</div>;
   if (!user)
     return (
       <Navigate to={role === "admin" ? "/admin/login" : "/login"} replace />
@@ -82,7 +83,7 @@ export function RoleGate({ role }) {
   if (user.role !== role)
     return (
       <Navigate
-        to={user.role === "admin" ? "/admin/dashboard" : "/student/dashboard"}
+        to={role === "admin" ? (user.role === "student" ? "/student/dashboard" : "/admin/login") : (user.role === "admin" ? "/admin/dashboard" : "/student/dashboard")}
         replace
       />
     );
@@ -92,6 +93,7 @@ export function RoleGate({ role }) {
 const studentNav = [
   { label: "dashboard", to: "/student/dashboard", icon: House },
   { label: "learning", to: "/student/learning", icon: BookOpen },
+  { label: "books", to: "/student/books", icon: BookMarked },
   { label: "subjects", to: "/student/subjects", icon: BookMarked },
   { label: "games", to: "/student/games", icon: Brain },
   { label: "quizzes", to: "/student/quizzes", icon: CheckCircle2 },
@@ -214,6 +216,7 @@ const adminNav = [
   ["students", "/admin/students", Users],
   ["grades", "/admin/grades", GraduationCap],
   ["subjects", "/admin/subjects", BookOpen],
+  ["books", "/admin/books", BookMarked],
   ["chapters", "/admin/chapters", BookMarked],
   ["lessons", "/admin/lessons", Monitor],
   ["quizzes", "/admin/quizzes", CheckCircle2],
@@ -254,7 +257,7 @@ export function AdminLayout() {
           <div className="admin-school-card">
             <span><LocalizedText>DS</LocalizedText></span>
             <div>
-              <b><LocalizedText>Digital School</LocalizedText></b>
+              <b><LocalizedText>Little Academy</LocalizedText></b>
               <small><LocalizedText>Demo workspace</LocalizedText></small>
             </div>
             <ChevronDown size={14} />

@@ -686,12 +686,12 @@ export function LandingPage() {
           <div className="faq-list">
             <details open>
               <summary>
-                <LocalizedText>Who is Digital School for?</LocalizedText>
+                <LocalizedText>Who is Little Academy for?</LocalizedText>
                 <ChevronDown />
               </summary>
               <p>
                 <LocalizedText>
-                  Digital School is designed for curious students in Grades
+                  Little Academy is designed for curious students in Grades
                   1–12, with lessons and games that grow with you.
                 </LocalizedText>
               </p>
@@ -774,7 +774,7 @@ export function InfoPage({ kind }) {
     about: {
       kicker: "A little about us",
       title: "Learning should feel like an open door.",
-      body: "Digital School is a joyful learning space for students in Grades 1–12. We bring subjects, stories, games, and progress together so every learner can find a rhythm that feels right.",
+      body: "Little Academy is a joyful learning space for students in Grades 1–12. We bring subjects, stories, games, and progress together so every learner can find a rhythm that feels right.",
       icon: <Lightbulb size={24} />,
       action: "Explore the subjects",
       link: "/subjects",

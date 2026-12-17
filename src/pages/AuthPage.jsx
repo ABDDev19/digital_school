@@ -72,13 +72,16 @@ import PageTitle from "../components/PageTitle.jsx";
 import Field from "../components/Field.jsx";
 import Toggle from "../components/Toggle.jsx";
 import AuthLayout from "../layouts/AuthLayout.jsx";
+import { apiRequest } from "../lib/api.js";
+import { libraryText } from "../lib/libraryCopy.js";
 
 export function AuthPage({ role = "student", mode = "login" }) {
-  const { signIn, setLanguage } = useApp();
+  const { signIn, setLanguage, language } = useApp();
   const navigate = useNavigate();
   const isAdmin = role === "admin";
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -90,7 +93,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
   const change = (event) =>
     setForm((value) => ({ ...value, [event.target.name]: event.target.value }));
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     setError("");
     setSuccess("");
@@ -143,12 +146,26 @@ export function AuthPage({ role = "student", mode = "login" }) {
       setError("Enter your email and a password of at least 6 characters.");
       return;
     }
-    if (
-      isAdmin &&
-      (form.email !== "admin@digitalschool.demo" ||
-        form.password !== "School2026!")
-    ) {
-      setError("For this demo, use the sample admin credentials shown below.");
+    if (isAdmin) {
+      setSubmitting(true);
+      try {
+        const { user: serverUser } = await apiRequest("/api/auth/login", {
+          method: "POST",
+          body: { email: form.email.trim(), password: form.password },
+        });
+        if (serverUser.role !== "ADMIN") {
+          await apiRequest("/api/auth/logout", { method: "POST" });
+          throw new Error("Admin sign-in requires an administrator account.");
+        }
+        const preferred = serverUser.preferredLanguage || "en";
+        signIn({ ...serverUser, role: serverUser.role.toLowerCase(), language: preferred });
+        setLanguage(preferred);
+        navigate("/admin/dashboard");
+      } catch (reason) {
+        setError(reason.message || "Administrator sign-in failed.");
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
     const user = isAdmin
@@ -299,12 +316,12 @@ export function AuthPage({ role = "student", mode = "login" }) {
                 <Link to="/forgot-password"><LocalizedText>Forgot password?</LocalizedText></Link>
               </div>
             )}
-            <Button type="submit" className="full-width" icon={ArrowRight}>
+            <Button type="submit" disabled={submitting} className="full-width" icon={ArrowRight}>
               <LocalizedText>{mode === "register"
                 ? "Create my account"
                 : mode === "forgot"
                   ? "Continue"
-                  : "Sign in"}</LocalizedText>
+                  : submitting ? "Signing in…" : "Sign in"}</LocalizedText>
             </Button>
           </form>
         )}
@@ -335,9 +352,8 @@ export function AuthPage({ role = "student", mode = "login" }) {
         )}
         {mode === "login" && isAdmin && (
           <div className="demo-credentials">
-            <b><LocalizedText>Demo access</LocalizedText></b>
-            <span><LocalizedText>admin@digitalschool.demo</LocalizedText></span>
-            <span><LocalizedText>School2026!</LocalizedText></span>
+            <b><LocalizedText>{libraryText(language, "adminSignIn")}</LocalizedText></b>
+            <span><LocalizedText>{libraryText(language, "adminLoginHint")}</LocalizedText></span>
           </div>
         )}
         {mode === "login" && !isAdmin && (
@@ -353,7 +369,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
             </>
           ) : mode === "login" ? (
             <>
-              {isAdmin ? "Student learner?" : "New to Digital School?"}{" "}
+              {isAdmin ? "Student learner?" : "New to Little Academy?"}{" "}
               <Link to={isAdmin ? "/login" : "/register"}>
                 <LocalizedText>{isAdmin ? "Student sign in" : "Create an account"}</LocalizedText>
               </Link>

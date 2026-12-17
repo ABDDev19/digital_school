@@ -1,40 +1,45 @@
-# Digital School
+﻿# Little Academy
 
-Digital School is a frontend-only React and Vite prototype for students in Grades 1-12. It includes public pages, student learning screens, admin screens, reusable interface components, and English, Dari, and Pashto language support.
+Little Academy is a multilingual education website for Afghan students in Grades 1–12. The project has a React/Vite frontend and an Express, Prisma, and PostgreSQL API.
 
 ## Run locally
 
-```bash
-npm install
-npm run dev
-```
+1. Configure backend/.env using backend/.env.example.
+2. In backend/, run npm install, npm run db:deploy, and npm run db:seed.
+3. Start the API with npm run dev from backend/.
+4. Copy .env.example to .env.local, install root packages if needed, then run npm run dev from the project root.
 
-Create a production build with `npm run build`.
+The local frontend runs at http://localhost:5173; the API runs at http://localhost:3001.
+
+## Build
+
+- Frontend: npm run build
+- API schema/client: from backend/, run npm run prisma:validate and npm run prisma:generate.
+- API route tests: from backend/, run npm test.
 
 ## Project structure
 
-- `src/App.jsx` - application routes and provider setup.
-- `src/pages/` - public, authentication, student, admin, and not-found pages.
-- `src/layouts/` - shared public, authentication, student, and admin layouts.
-- `src/components/` - reusable buttons, fields, branding, language picker, and other UI components.
-- `src/context/AppContext.jsx` - demo user state, language preference, progress, and shared UI state.
-- `src/i18n.js` and `src/i18nContent.js` - interface translations, localized copy, and right-to-left support.
-- `src/theme.css` and `src/index.css` - brand styling, responsive layouts, and animation.
-- `src/data.js` - sample subjects, lessons, games, quiz questions, and students.
+- src/App.jsx — browser routes.
+- src/components/ and src/layouts/ — shared interface components and layouts.
+- src/lib/api.js — credentialed frontend API client.
+- src/pages/BookLibraryPage.jsx — student book library and detail view.
+- src/pages/AdminBooksPage.jsx — book, chapter, and lesson management screens.
+- backend/src/routes/ — Express API routes.
+- backend/prisma/schema.prisma and backend/prisma/migrations/ — PostgreSQL schema and additive migrations.
+- docs/ — feature and setup guides.
 
-## Deploy on Vercel
+## Admin sign-in
 
-This is a Vite single-page app. Vercel uses `npm run build` and the `dist` output. The root `vercel.json` rewrites deep links to `index.html` so React Router pages also load when opened directly.
+Open /admin/login. The repository does not contain a default admin password. Set ADMIN_EMAIL and ADMIN_PASSWORD privately in backend/.env, then run npm run db:seed. Passwords are hashed before storage and the browser receives an HTTP-only session cookie.
 
-To connect GitHub, import this repository as a new Vercel project and deploy it. Future pushes to the production branch will trigger deployments.
+Student registration and progress are still prototype flows. Do not use the local demo student flow as production authentication.
 
-## Demo sign-in
+## Book library
 
-- Student: use any email address and a password with at least six characters, or create an account from the registration page.
-- Admin: `admin@digitalschool.demo` / `School2026!`
+The admin book tools live at /admin/books; the student library lives at /student/books. Published books require English, Dari, and Pashto metadata, an approved document, and a reviewed rights status. Covers and authorized PDFs upload to private Vercel Blob storage; students receive short-lived access only for published books. A rights-unreviewed Ministry of Education candidate remains a draft and is not copied or distributed.
 
-These are UI demonstration flows. Authentication is stored in browser local storage and is not secure. No passwords are saved. Student progress and language preferences use local demo state; admin content and media are in-memory demo data.
+See docs/README.md for the current scope and phase plan.
 
-## Frontend scope
+## Vercel
 
-The website has no backend connection. Demo forms do not send email or upload data to a server. Admin lists support in-page create, edit, preview, and delete actions. Student quizzes, games, lesson completion, and progress screens use sample experiences.
+The root project deploys the Vite frontend; the separate Vercel API project uses backend/ as its root. Configure PostgreSQL and admin environment variables privately on the API project and point its allowed frontend origin to the production site. The frontend uses a same-origin /api rewrite to preserve session-cookie behavior; configure its target to the deployed API hostname before release.

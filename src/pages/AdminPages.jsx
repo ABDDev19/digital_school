@@ -1,5 +1,5 @@
 import LocalizedText from "../components/LocalizedText.jsx";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Link,
   Navigate,
@@ -1363,7 +1363,7 @@ export function AdminSettings() {
           <Field
             label="School name"
             name="school"
-            defaultValue="Digital School"
+            defaultValue="Little Academy"
             required
           />
           <Field

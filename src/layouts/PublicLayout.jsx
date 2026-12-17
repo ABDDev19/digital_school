@@ -151,7 +151,7 @@ function PublicFooter() {
         </div>
       </div>
       <div className="container footer-bottom">
-        <span><LocalizedText>© 2026 Digital School. Made for curious minds.</LocalizedText></span>
+        <span><LocalizedText>© 2026 Little Academy. Made for curious minds.</LocalizedText></span>
         <span><LocalizedText>
           Learn. Play. Grow. </LocalizedText><Sparkles size={14} />
         </span>

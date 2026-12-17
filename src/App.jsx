@@ -1,4 +1,6 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { LoaderCircle } from "lucide-react";
 import { AppProvider } from "./context/AppContext.jsx";
 import { PublicLayout } from "./layouts/PublicLayout.jsx";
 import {
@@ -6,43 +8,56 @@ import {
   StudentLayout,
   AdminLayout,
 } from "./layouts/DashboardLayouts.jsx";
-import {
-  LandingPage,
-  InfoPage,
-  SubjectsPage,
-  ContactPage,
-} from "./pages/PublicPages.jsx";
-import { AuthPage } from "./pages/AuthPage.jsx";
-import {
-  StudentDashboard,
-  StudentLearning,
-  StudentSubjects,
-  StudentSubject,
-  StudentChapter,
-  StudentLesson,
-  StudentGames,
-  StudentGame,
-  StudentQuizzes,
-  StudentQuiz,
-  StudentProgress,
-  StudentAchievements,
-  StudentNotifications,
-  StudentProfile,
-  StudentSettings,
-} from "./pages/StudentPages.jsx";
-import {
-  AdminDashboard,
-  AdminSectionPage,
-  AdminQuizManager,
-  AdminMedia,
-  AdminReports,
-  AdminSettings,
-} from "./pages/AdminPages.jsx";
-import { NotFound } from "./pages/NotFound.jsx";
+import { useApp } from "./context/AppContext.jsx";
+import { libraryText } from "./lib/libraryCopy.js";
+
+const lazyNamed = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
+const publicPage = (name) => lazyNamed(() => import("./pages/PublicPages.jsx"), name);
+const studentPage = (name) => lazyNamed(() => import("./pages/StudentPages.jsx"), name);
+const adminPage = (name) => lazyNamed(() => import("./pages/AdminPages.jsx"), name);
+const bookPage = (name) => lazyNamed(() => import("./pages/BookLibraryPage.jsx"), name);
+
+const LandingPage = publicPage("LandingPage");
+const InfoPage = publicPage("InfoPage");
+const SubjectsPage = publicPage("SubjectsPage");
+const ContactPage = publicPage("ContactPage");
+const AuthPage = lazyNamed(() => import("./pages/AuthPage.jsx"), "AuthPage");
+const StudentBookDetailPage = bookPage("StudentBookDetailPage");
+const StudentBooksPage = bookPage("StudentBooksPage");
+const StudentDashboard = studentPage("StudentDashboard");
+const StudentLearning = studentPage("StudentLearning");
+const StudentSubjects = studentPage("StudentSubjects");
+const StudentSubject = studentPage("StudentSubject");
+const StudentChapter = studentPage("StudentChapter");
+const StudentLesson = studentPage("StudentLesson");
+const StudentGames = studentPage("StudentGames");
+const StudentGame = studentPage("StudentGame");
+const StudentQuizzes = studentPage("StudentQuizzes");
+const StudentQuiz = studentPage("StudentQuiz");
+const StudentProgress = studentPage("StudentProgress");
+const StudentAchievements = studentPage("StudentAchievements");
+const StudentNotifications = studentPage("StudentNotifications");
+const StudentProfile = studentPage("StudentProfile");
+const StudentSettings = studentPage("StudentSettings");
+const AdminDashboard = adminPage("AdminDashboard");
+const AdminSectionPage = adminPage("AdminSectionPage");
+const AdminQuizManager = adminPage("AdminQuizManager");
+const AdminMedia = adminPage("AdminMedia");
+const AdminReports = adminPage("AdminReports");
+const AdminSettings = adminPage("AdminSettings");
+const AdminBooksPage = lazyNamed(() => import("./pages/AdminBooksPage.jsx"), "AdminBooksPage");
+const NotFound = lazyNamed(() => import("./pages/NotFound.jsx"), "NotFound");
+
+function RouteLoading() {
+  const { language } = useApp();
+  const label = libraryText(language, "loading");
+  return <div role="status" aria-label={label} className="grid min-h-screen place-items-center text-[#6654a6]"><LoaderCircle className="animate-spin" size={28} /><span className="sr-only">{label}</span></div>;
+}
 
 function App() {
   return (
     <AppProvider>
+      <Suspense fallback={<RouteLoading />}>
       <Routes>
         <Route element={<PublicLayout />}>
           <Route path="/" element={<LandingPage />} />
@@ -64,6 +79,8 @@ function App() {
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<StudentDashboard />} />
             <Route path="learning" element={<StudentLearning />} />
+            <Route path="books" element={<StudentBooksPage />} />
+            <Route path="books/:slug" element={<StudentBookDetailPage />} />
             <Route path="grades" element={<StudentLearning />} />
             <Route path="subjects" element={<StudentSubjects />} />
             <Route path="subjects/:subjectSlug" element={<StudentSubject />} />
@@ -96,6 +113,7 @@ function App() {
               path="subjects"
               element={<AdminSectionPage section="subjects" />}
             />
+            <Route path="books" element={<AdminBooksPage />} />
             <Route
               path="chapters"
               element={<AdminSectionPage section="chapters" />}
@@ -116,6 +134,7 @@ function App() {
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
     </AppProvider>
   );
 }

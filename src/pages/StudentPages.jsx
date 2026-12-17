@@ -1068,7 +1068,7 @@ export function StudentSettings() {
       <PageTitle
         eyebrow="MAKE IT FEEL LIKE YOU"
         title="Your learning settings."
-        description="Choose how Digital School feels and speaks to you."
+        description="Choose how Little Academy feels and speaks to you."
       />
       <div className="settings-list">
         <div className="settings-row">

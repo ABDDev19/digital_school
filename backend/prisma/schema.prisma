@@ -37,6 +37,159 @@ enum ContentStatus {
   ARCHIVED
 }
 
+enum BookRightsStatus {
+  UNREVIEWED
+  LINK_ONLY
+  AUTHORIZED
+  PUBLIC_DOMAIN
+}
+
+model Grade {
+  id            String        @id @default(cuid())
+  number        Int           @unique
+  gradeSubjects GradeSubject[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([number])
+}
+
+model Subject {
+  id            String              @id @default(cuid())
+  slug          String              @unique @db.VarChar(140)
+  translations  SubjectTranslation[]
+  gradeSubjects GradeSubject[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+}
+
+model SubjectTranslation {
+  id          String   @id @default(cuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  language    Language
+  name        String   @db.VarChar(180)
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([subjectId, language])
+  @@index([language, name])
+}
+
+model GradeSubject {
+  id        String   @id @default(cuid())
+  gradeId   String
+  grade     Grade    @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  books     Book[]
+  createdAt DateTime @default(now())
+
+  @@unique([gradeId, subjectId])
+  @@index([subjectId])
+}
+
+model Book {
+  id              String          @id @default(cuid())
+  slug            String          @unique @db.VarChar(160)
+  gradeSubjectId  String
+  gradeSubject    GradeSubject    @relation(fields: [gradeSubjectId], references: [id], onDelete: Restrict)
+  contentLanguage Language
+  status          ContentStatus   @default(DRAFT)
+  rightsStatus    BookRightsStatus @default(UNREVIEWED)
+  sortOrder       Int             @default(0)
+  edition         String?         @db.VarChar(120)
+  publisher       String?         @db.VarChar(180)
+  publicationInfo String?         @db.Text
+  coverUrl        String?         @db.Text
+  coverStorageKey String?         @unique @db.VarChar(512)
+  documentUrl     String?         @db.Text
+  documentStorageKey String?      @unique @db.VarChar(512)
+  sourceUrl       String?         @db.Text
+  translations    BookTranslation[]
+  chapters        Chapter[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([gradeSubjectId, status, sortOrder])
+  @@index([contentLanguage, status])
+}
+
+model BookTranslation {
+  id        String   @id @default(cuid())
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  language  Language
+  title     String   @db.VarChar(220)
+  summary   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([bookId, language])
+  @@index([language, title])
+}
+
+model Chapter {
+  id           String               @id @default(cuid())
+  bookId       String
+  book         Book                 @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  slug         String               @db.VarChar(160)
+  sortOrder    Int                  @default(0)
+  status       ContentStatus        @default(DRAFT)
+  translations ChapterTranslation[]
+  lessons      Lesson[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@unique([bookId, slug])
+  @@index([bookId, status, sortOrder])
+}
+
+model ChapterTranslation {
+  id        String   @id @default(cuid())
+  chapterId String
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  language  Language
+  title     String   @db.VarChar(220)
+  summary   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([chapterId, language])
+  @@index([language, title])
+}
+
+model Lesson {
+  id           String               @id @default(cuid())
+  chapterId    String
+  chapter      Chapter              @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  slug         String               @db.VarChar(160)
+  sortOrder    Int                  @default(0)
+  status       ContentStatus        @default(DRAFT)
+  translations LessonTranslation[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@unique([chapterId, slug])
+  @@index([chapterId, status, sortOrder])
+}
+
+model LessonTranslation {
+  id        String   @id @default(cuid())
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  language  Language
+  title     String   @db.VarChar(220)
+  summary   String?  @db.Text
+  body      Json?    @db.JsonB
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([lessonId, language])
+  @@index([language, title])
+}
+
 model User {
   id                  String       @id @default(cuid())
   email               String       @unique

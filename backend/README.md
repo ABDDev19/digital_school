@@ -1,30 +1,40 @@
-# Digital School API
+﻿# Little Academy API
 
-The CMS and application API for Digital School. It uses Express 5, Prisma ORM 7, and PostgreSQL. The project is structured as a separate Vercel Express service; set the Vercel project root to `backend` when it is ready to deploy.
+Express 5 API for the Little Academy content CMS. It uses Prisma ORM 7 and PostgreSQL. The Vercel API project root is backend.
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and set `DATABASE_URL` to your PostgreSQL connection string. If your provider offers a pooled runtime connection, set `DATABASE_URL_POOLED`; if it offers a separate direct migration connection, set `DIRECT_URL`.
-2. Install dependencies with `npm install`.
-3. Create the database tables with `npm run db:migrate -- --name init`.
-4. Set a strong `ADMIN_PASSWORD` in `.env`, then run `npm run db:seed`.
-5. Start the API with `npm run dev`.
+1. Copy .env.example to .env; configure PostgreSQL and FRONTEND_ORIGINS.
+2. Run npm install.
+3. Apply the committed schema with npm run db:deploy.
+4. Set a private ADMIN_EMAIL and ADMIN_PASSWORD (at least 14 characters), then run npm run db:seed.
+5. Start the API with npm run dev; it listens on http://localhost:3001.
 
-The development server listens on `http://localhost:3001`. `GET /api/health` checks both the API and the database connection.
+GET /api/health checks the API and database connection.
 
-## Main routes
+## Routes
 
-- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- `GET /api/content?lang=en|fa|ps` for published, language-specific content
-- `/api/admin/content` for protected content management
-- `/api/admin/media` for media metadata (storage/upload integration comes later)
-- `/api/admin/settings` for editable site settings
-- `GET /api/admin/dashboard` for CMS counts
+- POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me
+- GET /api/grades, GET /api/subjects
+- GET /api/books, GET /api/books/:slug
+- /api/admin/library for protected book and subject catalog operations
+- /api/admin/content for the existing generic CMS
+- /api/admin/media for media metadata only
+- /api/admin/settings and /api/admin/dashboard
 
-CMS content supports pages, site sections, subjects, chapters, lessons, quizzes, and games. Draft content can be saved with partial translations; publishing requires English, Dari, and Pashto. Public APIs return only published content and never return the private content `data` field.
+Books, chapters, and lessons support CRUD endpoints documented in ../docs/BOOK_LIBRARY.md. API-side role checks protect admin routes. Publishing requires three language translations and reviewed rights. Student book requests with a valid session are restricted to the grade stored on the account.
 
-Admin passwords are hashed before storage. Login sessions use random tokens stored as hashes in PostgreSQL and are sent in HTTP-only cookies. No default administrator password is included in source code.
+## Data and rights
+
+The seed inserts Grade 1–12 and a single official Grade 1 Pashto book candidate as an unpublished, rights-unreviewed draft. It has no student document link. Do not copy or host textbook PDFs unless permission is confirmed. Covers and authorized PDFs use a private Vercel Blob store. The upload route is available only to an administrator, and the API returns a short-lived file URL only for published books.
+
+## Verify
+
+- npm run prisma:validate
+- npm run prisma:generate
+- npm test
+- npm run db:deploy and npm run db:seed only when a PostgreSQL database is configured.
 
 ## Deployment
 
-Deploy this directory as its own Vercel project with the project root set to `backend`. The root `index.js` is the Vercel Express entry point. Prisma Postgres provides `DATABASE_URL` for migrations and `DATABASE_URL_POOLED` for application traffic; the API prefers the pooled URL at runtime. Set `FRONTEND_ORIGINS` to the deployed website origin and add the administrator bootstrap credentials as private environment variables. Apply production schema changes with `npm run db:deploy`; do not use development migrations against production.
+Set the Vercel project root to backend. Configure PostgreSQL, FRONTEND_ORIGINS, ADMIN_EMAIL, and ADMIN_PASSWORD as private environment variables. Connect a private Vercel Blob store to the API project so `BLOB_STORE_ID` and Vercel OIDC are available; for local uploads, configure `BLOB_READ_WRITE_TOKEN` and `BLOB_STORE_ID`. Apply production schema changes with `npm run db:deploy` before running the seed. Keep the frontend and API URLs within the Vercel configuration; do not commit secrets.
