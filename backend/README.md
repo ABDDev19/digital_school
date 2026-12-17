@@ -4,7 +4,7 @@ The CMS and application API for Digital School. It uses Express 5, Prisma ORM 7,
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and set `DATABASE_URL` to your PostgreSQL runtime connection string. If your provider offers a direct connection URL for migrations, set `DIRECT_URL` too.
+1. Copy `.env.example` to `.env` and set `DATABASE_URL` to your PostgreSQL connection string. If your provider offers a pooled runtime connection, set `DATABASE_URL_POOLED`; if it offers a separate direct migration connection, set `DIRECT_URL`.
 2. Install dependencies with `npm install`.
 3. Create the database tables with `npm run db:migrate -- --name init`.
 4. Set a strong `ADMIN_PASSWORD` in `.env`, then run `npm run db:seed`.
@@ -27,4 +27,4 @@ Admin passwords are hashed before storage. Login sessions use random tokens stor
 
 ## Deployment
 
-Deploy this directory as its own Vercel project with the project root set to `backend`. The root `index.js` is the Vercel Express entry point. Add the managed PostgreSQL integration, set `DATABASE_URL` to its runtime connection string, and set `DIRECT_URL` when the provider supplies a direct migration connection. Set `FRONTEND_ORIGINS` to the deployed website origin and add the administrator bootstrap credentials as private environment variables. Apply production schema changes with `npm run db:deploy`; do not use development migrations against production.
+Deploy this directory as its own Vercel project with the project root set to `backend`. The root `index.js` is the Vercel Express entry point. Prisma Postgres provides `DATABASE_URL` for migrations and `DATABASE_URL_POOLED` for application traffic; the API prefers the pooled URL at runtime. Set `FRONTEND_ORIGINS` to the deployed website origin and add the administrator bootstrap credentials as private environment variables. Apply production schema changes with `npm run db:deploy`; do not use development migrations against production.

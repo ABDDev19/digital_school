@@ -2,12 +2,14 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is required. Copy .env.example to .env and set it first.");
+const connectionString = process.env.DATABASE_URL_POOLED ?? process.env.DATABASE_URL;
+
+if (!connectionString) {
+  throw new Error("DATABASE_URL or DATABASE_URL_POOLED is required. Copy .env.example to .env and set it first.");
 }
 
 const globalForPrisma = globalThis;
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg({ connectionString });
 
 export const prisma =
   globalForPrisma.digitalSchoolPrisma ??
