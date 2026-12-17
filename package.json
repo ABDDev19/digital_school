@@ -1,0 +1,23 @@
+{
+  "name": "digital-school",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "react-router-dom": "latest"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "@tailwindcss/vite": "latest",
+    "tailwindcss": "latest",
+    "vite": "^7.0.0"
+  }
+}
