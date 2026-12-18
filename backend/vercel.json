@@ -2,10 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
   "buildCommand": "npm run build",
-  "functions": {
-    "backend/index.js": {
-      "includeFiles": "backend/src/generated/prisma/**"
-    }
-  },
   "regions": ["fra1"]
 }
