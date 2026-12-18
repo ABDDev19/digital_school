@@ -186,3 +186,4 @@ router.delete("/:id", optionalAuth, requireRole("ADMIN"), async (req, res) => {
 });
 
 export { createContentSchema };
+export default router;
