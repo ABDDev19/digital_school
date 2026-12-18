@@ -1,7 +1,6 @@
 node_modules/
 dist/
 .vercel/
-/backend/src/generated/
 .env
 .env.*
 !.env.example
