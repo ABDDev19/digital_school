@@ -3,8 +3,8 @@
   "framework": "express",
   "buildCommand": "npm run build",
   "functions": {
-    "**/index.js": {
-      "includeFiles": "**/src/generated/prisma/**"
+    "backend/index.js": {
+      "includeFiles": "backend/src/generated/prisma/**"
     }
   },
   "regions": ["fra1"]
