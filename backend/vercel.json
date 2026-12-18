@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
-  "buildCommand": "npm run db:deploy && npm run build",
+  "buildCommand": "npm run build",
   "regions": ["fra1"]
 }
