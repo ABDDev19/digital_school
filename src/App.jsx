@@ -41,6 +41,7 @@ const StudentProfile = studentPage("StudentProfile");
 const StudentSettings = studentPage("StudentSettings");
 const AdminDashboard = adminPage("AdminDashboard");
 const AdminSectionPage = adminPage("AdminSectionPage");
+const AdminGamesPage = lazyNamed(() => import("./pages/AdminGamesPage.jsx"), "AdminGamesPage");
 const AdminQuizManager = adminPage("AdminQuizManager");
 const AdminMedia = adminPage("AdminMedia");
 const AdminReports = adminPage("AdminReports");
@@ -125,7 +126,7 @@ function App() {
             <Route path="quizzes" element={<AdminQuizManager />} />
             <Route
               path="games"
-              element={<AdminSectionPage section="games" />}
+              element={<AdminGamesPage />}
             />
             <Route path="media" element={<AdminMedia />} />
             <Route path="reports" element={<AdminReports />} />

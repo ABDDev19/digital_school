@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { del } from "@vercel/blob";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/errors.js";
@@ -60,6 +61,31 @@ function toPrismaTranslations(translations) {
   }));
 }
 
+function validatePublishedGame(type, status, data) {
+  if (type !== "GAME" || status !== "PUBLISHED") return;
+  let url;
+  try { url = new URL(data?.entryUrl); } catch { url = null; }
+  const isVercelPublicBlob = url && (url.hostname === "public.blob.vercel-storage.com" || url.hostname.endsWith(".public.blob.vercel-storage.com"));
+  if (!url || url.protocol !== "https:" || !isVercelPublicBlob) {
+    throw new HttpError(422, "Upload a playable ZIP game before publishing it.", "GAME_UPLOAD_REQUIRED");
+  }
+  if (!Array.isArray(data.assetPaths) || data.assetPaths.length < 1 || data.assetPaths.length > 250) {
+    throw new HttpError(422, "The uploaded game files are missing.", "GAME_UPLOAD_REQUIRED");
+  }
+}
+
+async function deleteGameAssets(item) {
+  if (item.type !== "GAME" || !Array.isArray(item.data?.assetPaths)) return;
+  const prefix = `games/${item.id}/`;
+  const paths = [...new Set(item.data.assetPaths.filter((path) => typeof path === "string" && path.startsWith(prefix)))];
+  if (!paths.length) return;
+  try {
+    await del(paths);
+  } catch (error) {
+    console.warn("Could not remove uploaded game files", { name: error?.name });
+  }
+}
+
 async function writeAudit(tx, req, action, entityId, metadata) {
   await tx.auditLog.create({
     data: {
@@ -102,6 +128,7 @@ router.post("/", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) 
   if (content.status === "PUBLISHED" && translations.length !== 3) {
     throw new HttpError(422, "Add English, Dari, and Pashto translations before publishing.", "TRANSLATIONS_REQUIRED");
   }
+  validatePublishedGame(content.type, content.status || "DRAFT", content.data);
 
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.contentItem.create({
@@ -160,6 +187,7 @@ router.patch("/:id", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, r
         throw new HttpError(422, "Add English, Dari, and Pashto translations before publishing.", "TRANSLATIONS_REQUIRED");
       }
     }
+    validatePublishedGame(updated.type, updated.status, updated.data);
 
     await writeAudit(tx, req, "UPDATE", updated.id, { status: updated.status, slug: updated.slug });
     return updated;
@@ -169,10 +197,10 @@ router.patch("/:id", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, r
 });
 
 router.delete("/:id", optionalAuth, requireRole("ADMIN"), async (req, res) => {
-  await prisma.$transaction(async (tx) => {
+  const deletedItem = await prisma.$transaction(async (tx) => {
     const item = await tx.contentItem.findUnique({
       where: { id: req.params.id },
-      select: { id: true, slug: true, _count: { select: { children: true } } },
+      select: { id: true, slug: true, type: true, data: true, _count: { select: { children: true } } },
     });
     if (!item) throw new HttpError(404, "Content was not found.", "NOT_FOUND");
     if (item._count.children > 0) {
@@ -180,7 +208,10 @@ router.delete("/:id", optionalAuth, requireRole("ADMIN"), async (req, res) => {
     }
     await tx.contentItem.delete({ where: { id: item.id } });
     await writeAudit(tx, req, "DELETE", item.id, { slug: item.slug });
+    return item;
   });
+
+  await deleteGameAssets(deletedItem);
 
   res.status(204).end();
 });

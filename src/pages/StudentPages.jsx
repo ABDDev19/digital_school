@@ -1,5 +1,5 @@
 import LocalizedText from "../components/LocalizedText.jsx";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Link,
   Navigate,
@@ -40,6 +40,7 @@ import {
   Languages,
   Lightbulb,
   LockKeyhole,
+  LoaderCircle,
   LogIn,
   MapPin,
   Menu,
@@ -72,6 +73,8 @@ import PageTitle from "../components/PageTitle.jsx";
 import Field from "../components/Field.jsx";
 import Toggle from "../components/Toggle.jsx";
 import AuthLayout from "../layouts/AuthLayout.jsx";
+import { apiRequest } from "../lib/api.js";
+import { gameText } from "../lib/gameCopy.js";
 
 export function StudentDashboard() {
   const { user, xp, streak, t } = useApp();
@@ -597,18 +600,35 @@ export function StudentLesson() {
 
 export function StudentGames() {
   const [category, setCategory] = useState("All games");
-  const categories = [
-    "All games",
-    "Numbers",
-    "Language",
-    "Brain games",
-    "Science",
-    "Discovery",
-  ];
+  const { language } = useApp();
+  const [uploadedGames, setUploadedGames] = useState([]);
+  useEffect(() => {
+    let active = true;
+    apiRequest(`/api/content?type=GAME&lang=${encodeURIComponent(language)}&limit=100`)
+      .then(({ items: content = [] }) => {
+        if (!active) return;
+        setUploadedGames(content.filter((item) => item.game?.entryUrl).map((item) => ({
+          slug: item.slug,
+          name: item.translation?.title || item.slug,
+          detail: item.translation?.summary || "",
+          category: item.game.category || "Discovery",
+          grade: item.game.grade || "All grades",
+          time: item.game.durationMinutes ? `${item.game.durationMinutes} min` : "5 min",
+          icon: "🎮",
+          color: "game-purple",
+          entryUrl: item.game.entryUrl,
+          uploaded: true,
+        })));
+      })
+      .catch(() => { if (active) setUploadedGames([]); });
+    return () => { active = false; };
+  }, [language]);
+  const allGames = [...uploadedGames, ...games];
+  const categories = ["All games", ...new Set(allGames.map((game) => game.category).filter(Boolean))];
   const filtered =
     category === "All games"
-      ? games
-      : games.filter((game) => game.category === category);
+      ? allGames
+      : allGames.filter((game) => game.category === category);
   return (
     <>
       <PageTitle
@@ -617,8 +637,8 @@ export function StudentGames() {
         description="Quick challenges that help you practice while having a little fun."
         actions={
           <span className="soft-badge">
-            <Zap size={14} /><LocalizedText> 8 games to explore
-          </LocalizedText></span>
+            <Zap size={14} /> {allGames.length} {gameText(language, "gamesToExplore")}
+          </span>
         }
       />
       <div className="filter-pills">
@@ -664,7 +684,32 @@ export function StudentGames() {
 
 export function StudentGame() {
   const { gameSlug } = useParams();
-  const game = games.find((item) => item.slug === gameSlug) || games[0];
+  const { language } = useApp();
+  const [uploadedGame, setUploadedGame] = useState(null);
+  const [remoteLookupDone, setRemoteLookupDone] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setUploadedGame(null);
+    setRemoteLookupDone(false);
+    apiRequest(`/api/content/${encodeURIComponent(gameSlug)}?lang=${encodeURIComponent(language)}`)
+      .then(({ item }) => {
+        if (active && item?.type === "GAME" && item.game?.entryUrl) {
+          setUploadedGame({
+            name: item.translation?.title || item.slug,
+            detail: item.translation?.summary || "",
+            category: item.game.category || "Discovery",
+            grade: item.game.grade || "All grades",
+            time: item.game.durationMinutes ? `${item.game.durationMinutes} min` : "",
+            entryUrl: item.game.entryUrl,
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setRemoteLookupDone(true); });
+    return () => { active = false; };
+  }, [gameSlug, language]);
+  const sampleGame = games.find((item) => item.slug === gameSlug);
+  const game = uploadedGame || sampleGame || games[0];
   const { addXp } = useApp();
   const [answer, setAnswer] = useState(null);
   const [result, setResult] = useState(false);
@@ -677,6 +722,32 @@ export function StudentGame() {
     setAnswer(null);
     setResult(false);
   };
+  if (uploadedGame) {
+    return (
+      <>
+        <Link to="/student/games" className="back-link"><ChevronLeft size={17} /><LocalizedText> All games</LocalizedText></Link>
+        <section className="overflow-hidden rounded-2xl border border-[#e9e5f0] bg-white shadow-sm">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0edf4] px-4 py-4 sm:px-6">
+            <div><span className="eyebrow"><LocalizedText>{game.category.toUpperCase()}</LocalizedText>{game.grade ? <> · <LocalizedText>{game.grade}</LocalizedText></> : null}</span><h1 className="mt-1 text-xl font-bold text-[#2c263e]">{game.name}</h1>{game.detail && <p className="mt-1 text-sm text-[#777087]">{game.detail}</p>}</div>
+            <a href={game.entryUrl} target="_blank" rel="noreferrer" className="rounded-lg border border-[#e6e0ef] px-3 py-2 text-xs font-semibold text-[#6654a6] hover:bg-[#f8f6fb]">{gameText(language, "openGame")} ↗</a>
+          </header>
+          <div className="bg-[#f4f2f7] p-2 sm:p-4">
+            <iframe
+              title={game.name}
+              src={game.entryUrl}
+              sandbox="allow-scripts allow-forms allow-pointer-lock"
+              allow="fullscreen; gamepad"
+              allowFullScreen
+              referrerPolicy="no-referrer"
+              className="h-[min(72vh,760px)] min-h-[420px] w-full rounded-xl border-0 bg-white shadow-inner"
+            />
+          </div>
+        </section>
+      </>
+    );
+  }
+  if (!sampleGame && !remoteLookupDone) return <div role="status" className="grid min-h-[40vh] place-items-center text-sm text-[#736b83]"><LoaderCircle className="animate-spin" size={24} /><span className="sr-only"><LocalizedText>Loading…</LocalizedText></span></div>;
+  if (remoteLookupDone && !sampleGame) return <Navigate to="/student/games" replace />;
   return (
     <>
       <Link to="/student/games" className="back-link">

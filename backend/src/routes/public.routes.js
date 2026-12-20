@@ -13,9 +13,21 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
-function toPublicItem(item) {
+function toPublicItem(item, language = "en") {
   const { data, translations, createdById, updatedById, ...visible } = item;
-  return { ...visible, translation: translations[0] ?? null };
+  const categoryTranslations = data?.categoryTranslations && typeof data.categoryTranslations === "object" ? data.categoryTranslations : {};
+  return {
+    ...visible,
+    ...(item.type === "GAME" ? {
+      game: {
+        category: categoryTranslations[language] || data?.category || "",
+        grade: data?.grade || "All grades",
+        durationMinutes: data?.durationMinutes || null,
+        entryUrl: data?.entryUrl || null,
+      },
+    } : {}),
+    translation: translations[0] ?? null,
+  };
 }
 
 router.get("/", async (req, res) => {
@@ -39,6 +51,7 @@ router.get("/", async (req, res) => {
         sortOrder: true,
         isFeatured: true,
         parentId: true,
+        data: true,
         createdAt: true,
         updatedAt: true,
         translations: { where: { language } },
@@ -50,7 +63,7 @@ router.get("/", async (req, res) => {
     prisma.contentItem.count({ where }),
   ]);
 
-  res.json({ items: items.map(toPublicItem), page: query.page, limit: query.limit, total });
+  res.json({ items: items.map((item) => toPublicItem(item, query.lang)), page: query.page, limit: query.limit, total });
 });
 
 router.get("/:slug", async (req, res) => {
@@ -69,6 +82,7 @@ router.get("/:slug", async (req, res) => {
       sortOrder: true,
       isFeatured: true,
       parentId: true,
+      data: true,
       createdAt: true,
       updatedAt: true,
       translations: { where: { language: languageMap[languageValue] } },
@@ -80,6 +94,7 @@ router.get("/:slug", async (req, res) => {
           type: true,
           slug: true,
           sortOrder: true,
+          data: true,
           translations: { where: { language: languageMap[languageValue] } },
         },
         orderBy: { sortOrder: "asc" },
@@ -88,7 +103,7 @@ router.get("/:slug", async (req, res) => {
   });
 
   if (!item) throw new HttpError(404, "Published content was not found in this language.", "CONTENT_NOT_FOUND");
-  res.json({ item: { ...toPublicItem(item), children: item.children.map(toPublicItem) } });
+  res.json({ item: { ...toPublicItem(item, languageValue), children: item.children.map((child) => toPublicItem(child, languageValue)) } });
 });
 
 export default router;
