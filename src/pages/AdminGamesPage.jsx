@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileArchive, Gamepad2, LoaderCircle, Plus, Trash2, UploadCloud, X } from "lucide-react";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Trash2, UploadCloud, X } from "lucide-react";
 import { apiRequest } from "../lib/api.js";
 import { discardGameUploads, uploadGameZip } from "../lib/gameUploads.js";
 import { gameText } from "../lib/gameCopy.js";
@@ -11,6 +11,7 @@ const languages = [
   { code: "fa", label: "dari" },
   { code: "ps", label: "pashto" },
 ];
+const initialText = { en: "", fa: "", ps: "" };
 
 function languageRecord(item, language) {
   return item.translations?.find((translation) => translation.language.toLowerCase() === language)
@@ -22,6 +23,24 @@ function languageRecord(item, language) {
 function slugFromTitle(title) {
   const slug = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 110);
   return `${slug || "game"}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+function errorCopyKey(error) {
+  const keys = {
+    GAME_ARCHIVE_NOT_FOUND: "archiveMissing",
+    GAME_UPLOAD_REQUIRED: "missingEntry",
+    GAME_ENTRY_NOT_FOUND: "missingEntry",
+    INVALID_GAME_ZIP: "invalidZip",
+    INVALID_GAME_PATH: "unsafePath",
+    GAME_TOO_MANY_FILES: "tooManyFiles",
+    GAME_TOO_LARGE: "tooLarge",
+    GAME_FILE_TOO_LARGE: "fileTooLarge",
+    GAME_ZIP_TOO_LARGE: "zipTooLarge",
+    STORAGE_NOT_CONFIGURED: "storageMissing",
+    TRANSLATIONS_REQUIRED: "noTitle",
+    GAME_DETAILS_REQUIRED: "noGameDetails",
+  };
+  return keys[error?.code] || keys[error?.message] || "saveFailed";
 }
 
 export function AdminGamesPage() {
@@ -62,6 +81,19 @@ export function AdminGamesPage() {
     }
   };
 
+  const publish = async (item) => {
+    setBusyId(item.id);
+    setActionError("");
+    try {
+      await apiRequest(`/api/admin/content/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { status: "PUBLISHED" } });
+      await refresh();
+    } catch (error) {
+      setActionError(t(errorCopyKey(error)));
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const sorted = useMemo(() => [...items].sort((a, b) => a.sortOrder - b.sortOrder || a.slug.localeCompare(b.slug)), [items]);
 
   return (
@@ -95,10 +127,10 @@ export function AdminGamesPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-start">
+            <table className="w-full min-w-[760px] border-collapse text-start">
               <thead><tr className="bg-[#faf9fc] text-xs font-semibold uppercase tracking-wide text-[#8d8799]">
                 <th className="px-5 py-3 text-start">{t("tableName")}</th>
-                <th className="px-4 py-3 text-start">{t("tableCategory")}</th>
+                <th className="px-4 py-3 text-start">{t("tableSubject")}</th>
                 <th className="px-4 py-3 text-start">{t("tableGrade")}</th>
                 <th className="px-4 py-3 text-start">{t("tableStatus")}</th>
                 <th className="px-5 py-3 text-end">{t("tableActions")}</th>
@@ -106,13 +138,16 @@ export function AdminGamesPage() {
               <tbody>
                 {sorted.map((item) => {
                   const translation = languageRecord(item, language);
+                  const subjectTranslations = item.data?.subjectTranslations || {};
+                  const subject = subjectTranslations[language] || item.data?.subject || item.data?.category || "—";
                   return <tr key={item.id} className="border-t border-[#f0edf4] text-sm text-[#504a5d]">
                     <td className="px-5 py-4"><div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff3dc] text-[#c28123]"><Gamepad2 size={18} /></span><div><p className="font-semibold text-[#302a41]">{translation.title}</p><p className="mt-1 max-w-sm truncate text-xs text-[#918b9c]">{translation.summary || item.slug}</p></div></div></td>
-                    <td className="px-4 py-4">{item.data?.categoryTranslations?.[language] || item.data?.category || "—"}</td>
+                    <td className="px-4 py-4">{subject}</td>
                     <td className="px-4 py-4">{item.data?.grade || t("allGrades")}</td>
                     <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{item.status === "PUBLISHED" ? t("published") : t("draft")}</span></td>
                     <td className="px-5 py-4"><div className="flex justify-end gap-2">
-                      {item.status === "PUBLISHED" && item.data?.entryUrl && <a href={item.data.entryUrl} target="_blank" rel="noreferrer" className="rounded-lg border border-[#e9e5ef] px-3 py-2 text-xs font-semibold text-[#6654a6] hover:bg-[#f7f4ff]">{t("openGame")}</a>}
+                      {item.data?.entryUrl && <a href={item.data.entryUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#e9e5ef] px-3 py-2 text-xs font-semibold text-[#6654a6] hover:bg-[#f7f4ff]"><ExternalLink size={13} />{t("preview")}</a>}
+                      {item.status !== "PUBLISHED" && item.data?.entryUrl && <button type="button" disabled={busyId === item.id} onClick={() => void publish(item)} className="rounded-lg bg-[#6654a6] px-3 py-2 text-xs font-semibold text-white hover:bg-[#584792] disabled:opacity-50">{busyId === item.id ? t("publishing") : t("publish")}</button>}
                       <button type="button" disabled={busyId === item.id} aria-label={t("delete")} onClick={() => void remove(item)} className="grid size-9 place-items-center rounded-lg border border-rose-100 text-rose-600 hover:bg-rose-50 disabled:opacity-50">{busyId === item.id ? <LoaderCircle size={16} className="animate-spin" /> : <Trash2 size={16} />}</button>
                     </div></td>
                   </tr>;
@@ -129,114 +164,141 @@ export function AdminGamesPage() {
 }
 
 function AddGameModal({ t, onClose, onSaved }) {
-  const [titles, setTitles] = useState({ en: "", fa: "", ps: "" });
-  const [descriptions, setDescriptions] = useState({ en: "", fa: "", ps: "" });
-  const [categories, setCategories] = useState({ en: "", fa: "", ps: "" });
+  const [titles, setTitles] = useState(initialText);
+  const [descriptions, setDescriptions] = useState(initialText);
+  const [subjects, setSubjects] = useState(initialText);
   const [grade, setGrade] = useState("All grades");
   const [duration, setDuration] = useState("5");
   const [zip, setZip] = useState(null);
-  const [publish, setPublish] = useState(true);
+  const [processed, setProcessed] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [progress, setProgress] = useState({ percentage: 0, completed: 0, total: 0 });
+  const [progress, setProgress] = useState({ percentage: 0, phase: "" });
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
 
   const updateRecord = (setter, language, value) => setter((current) => ({ ...current, [language]: value }));
-  const submit = async (event) => {
+  const close = async () => {
+    if (saving) return;
+    if (processed && !saved) await discardGameUploads(processed.uploadId, processed.assetPaths).catch(() => {});
+    onClose();
+  };
+
+  const processZip = async (event) => {
     event.preventDefault();
     setError("");
     if (!zip) { setError(t("chooseZip")); return; }
-    if (languages.some(({ code }) => !titles[code].trim())) { setError(t("noTitle")); return; }
     setSaving(true);
-    let gameId = "";
-    let uploaded = null;
     try {
-      const payload = await apiRequest("/api/admin/content", {
-        method: "POST",
-        body: {
-          type: "GAME",
-          slug: slugFromTitle(titles.en),
-          status: "DRAFT",
-          sortOrder: 0,
-          data: { grade, durationMinutes: Number(duration), category: categories.en.trim(), categoryTranslations: categories },
-          translations: languages.map(({ code }) => ({ language: code, title: titles[code].trim(), summary: descriptions[code].trim() || null })),
-        },
-      });
-      gameId = payload.item.id;
-      uploaded = await uploadGameZip(zip, gameId, (percentage, completed, total) => setProgress({ percentage, completed, total }));
-      await apiRequest(`/api/admin/content/${encodeURIComponent(gameId)}`, {
-        method: "PATCH",
-        body: {
-          status: publish ? "PUBLISHED" : "DRAFT",
-          data: {
-            grade,
-            durationMinutes: Number(duration),
-            category: categories.en.trim(),
-            categoryTranslations: categories,
-            entryUrl: uploaded.entryUrl,
-            uploadId: uploaded.uploadId,
-            storagePrefix: uploaded.prefix,
-            assetPaths: uploaded.assetPaths,
-            fileCount: uploaded.assetPaths.length,
-          },
-        },
-      });
-      await onSaved();
-    } catch (saveError) {
-      if (gameId && uploaded) await discardGameUploads(gameId, uploaded.uploadId, uploaded.assetPaths).catch(() => {});
-      if (gameId) await apiRequest(`/api/admin/content/${encodeURIComponent(gameId)}`, { method: "DELETE" }).catch(() => {});
-      const localizedKeys = new Set(["chooseZip", "invalidZip", "missingEntry", "unsafePath", "tooManyFiles", "tooLarge", "fileTooLarge"]);
-      const message = saveError?.code === "STORAGE_NOT_CONFIGURED"
-        ? t("storageMissing")
-        : localizedKeys.has(saveError?.message) ? t(saveError.message) : saveError?.message;
-      setError(message || t("saveFailed"));
+      const result = await uploadGameZip(zip, (percentage, phase) => setProgress({ percentage, phase }));
+      setProcessed(result);
+    } catch (uploadError) {
+      setError(t(errorCopyKey(uploadError)));
     } finally {
       setSaving(false);
     }
   };
 
+  const saveGame = async (status) => {
+    setError("");
+    if (!processed) { setError(t("missingEntry")); return; }
+    if (languages.some(({ code }) => !titles[code].trim())) { setError(t("noTitle")); return; }
+    if (languages.some(({ code }) => !descriptions[code].trim())) { setError(t("noDescription")); return; }
+    if (languages.some(({ code }) => !subjects[code].trim())) { setError(t("noSubject")); return; }
+    const minutes = Number(duration);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 90) { setError(t("invalidDuration")); return; }
+    setSaving(true);
+    try {
+      await apiRequest("/api/admin/content", {
+        method: "POST",
+        body: {
+          type: "GAME",
+          slug: slugFromTitle(titles.en),
+          status,
+          sortOrder: 0,
+          data: {
+            grade,
+            durationMinutes: minutes,
+            subject: subjects.en.trim(),
+            subjectTranslations: Object.fromEntries(Object.entries(subjects).map(([code, value]) => [code, value.trim()])),
+            entryUrl: processed.entryUrl,
+            uploadId: processed.uploadId,
+            storagePrefix: processed.storagePrefix,
+            assetPaths: processed.assetPaths,
+            fileCount: processed.fileCount,
+          },
+          translations: languages.map(({ code }) => ({ language: code, title: titles[code].trim(), summary: descriptions[code].trim() || null })),
+        },
+      });
+      setSaved(true);
+      await onSaved();
+    } catch (saveError) {
+      setError(t(errorCopyKey(saveError)));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const phase = processed ? 2 : 1;
   return (
-    <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[#171428]/55 p-3 backdrop-blur-sm" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}>
-      <form onSubmit={submit} className="my-4 max-h-[calc(100vh-2rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/70 bg-white p-5 shadow-2xl sm:p-7" aria-labelledby="add-game-title">
+    <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[#171428]/55 p-3 backdrop-blur-sm" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && void close()}>
+      <section className="my-4 max-h-[calc(100vh-2rem)] w-full max-w-5xl overflow-y-auto rounded-2xl border border-white/70 bg-white p-5 shadow-2xl sm:p-7" aria-labelledby="add-game-title">
         <header className="mb-6 flex items-start justify-between gap-4">
-          <div><span className="text-[11px] font-bold uppercase tracking-[.15em] text-[#8a79b7]">{t("gameZip")}</span><h2 id="add-game-title" className="mt-1 text-2xl font-bold text-[#2d2741]">{t("addGame")}</h2></div>
-          <button type="button" disabled={saving} onClick={onClose} aria-label={t("cancel")} className="grid size-9 place-items-center rounded-lg text-[#817a8f] hover:bg-[#f4f1f8] disabled:opacity-50"><X size={19} /></button>
+          <div><span className="text-[11px] font-bold uppercase tracking-[.15em] text-[#8a79b7]">{t("workflow")}</span><h2 id="add-game-title" className="mt-1 text-2xl font-bold text-[#2d2741]">{t("addGame")}</h2></div>
+          <button type="button" disabled={saving} onClick={() => void close()} aria-label={t("cancel")} className="grid size-9 place-items-center rounded-lg text-[#817a8f] hover:bg-[#f4f1f8] disabled:opacity-50"><X size={19} /></button>
         </header>
 
-        <div className="space-y-5">
-          <div className="rounded-xl border border-[#ebe7f1] bg-[#fbfaff] p-4">
-            <p className="mb-3 text-sm font-bold text-[#3c3551]">{t("titleLabel")} · {t("description")}</p>
-            <div className="space-y-4">
-              {languages.map(({ code, label }) => <div key={code} className="grid gap-3 rounded-lg border border-[#f0edf4] bg-white p-3 sm:grid-cols-[90px_1fr]">
-                <div className="pt-2 text-xs font-bold text-[#746a8b]">{t(label)}</div>
-                <div className="grid gap-3">
-                  <input required maxLength={180} value={titles[code]} onChange={(event) => updateRecord(setTitles, code, event.target.value)} placeholder={t("titleLabel")} className="w-full rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#8b78c3] focus:ring-2 focus:ring-[#8b78c3]/15" />
-                  <textarea maxLength={5000} rows={2} value={descriptions[code]} onChange={(event) => updateRecord(setDescriptions, code, event.target.value)} placeholder={t("description")} className="w-full resize-y rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#8b78c3] focus:ring-2 focus:ring-[#8b78c3]/15" />
-                  <input maxLength={80} value={categories[code]} onChange={(event) => updateRecord(setCategories, code, event.target.value)} placeholder={t("category")} className="w-full rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#8b78c3] focus:ring-2 focus:ring-[#8b78c3]/15" />
-                </div>
-              </div>)}
-            </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("grade")}<select value={grade} onChange={(event) => setGrade(event.target.value)} className="rounded-lg border border-[#e7e2ee] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#8b78c3]">{["All grades", ...Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)].map((value) => <option key={value} value={value}>{value === "All grades" ? t("allGrades") : value}</option>)}</select></label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("duration")}<div className="flex items-center gap-2"><input type="number" min="1" max="90" value={duration} onChange={(event) => setDuration(event.target.value)} className="w-full rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm font-normal outline-none focus:border-[#8b78c3]" /><span className="text-sm font-normal">{t("minutes")}</span></div></label>
-          </div>
-
-          <label className="block cursor-pointer rounded-xl border-2 border-dashed border-[#dcd4ec] bg-[#fbfaff] p-4 transition hover:border-[#9d8bcf] hover:bg-[#f8f5ff]">
-            <input type="file" accept=".zip,application/zip" className="sr-only" disabled={saving} onChange={(event) => setZip(event.target.files?.[0] || null)} />
-            <span className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[#725fab] shadow-sm"><UploadCloud size={21} /></span><span className="min-w-0"><b className="block truncate text-sm text-[#3d3653]">{zip?.name || t("gameZip")}</b><small className="mt-1 block text-xs leading-relaxed text-[#81798f]">{zip ? `${t("uploadReady")} · ${(zip.size / (1024 * 1024)).toFixed(1)} MB` : t("zipHint")}</small></span></span>
-          </label>
-
-          {saving && progress.total > 0 && <div className="space-y-2" aria-live="polite"><div className="flex justify-between text-xs text-[#746b84]"><span>{t("uploading")} · {progress.completed}/{progress.total} {t("uploaded")}</span><span>{progress.percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-[#eeeaf4]"><div className="h-full rounded-full bg-[#7868b1] transition-all" style={{ width: `${progress.percentage}%` }} /></div></div>}
-          <label className="flex cursor-pointer items-start gap-2 text-sm text-[#574f66]"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} className="mt-0.5 accent-[#6654a6]" /><span>{publish ? t("publish") : t("saveDraft")}</span></label>
-          {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">{error}</p>}
+        <div className="mb-6 grid grid-cols-3 gap-2">
+          {["stepUpload", "stepDetails", "stepPublish"].map((key, index) => {
+            const number = index + 1;
+            const complete = processed && number === 1;
+            const active = number === phase;
+            return <div key={key} className={`flex min-w-0 items-center gap-2 border-b-2 px-1 pb-3 text-xs font-semibold sm:text-sm ${active ? "border-[#6654a6] text-[#51418b]" : complete ? "border-emerald-400 text-emerald-700" : "border-[#eeeaf3] text-[#9a94a4]"}`}><span className={`grid size-7 shrink-0 place-items-center rounded-full ${active ? "bg-[#eee9fb]" : complete ? "bg-emerald-50" : "bg-[#f5f3f7]"}`}>{complete ? <Check size={14} /> : number}</span><span className="truncate">{t(key)}</span></div>;
+          })}
         </div>
 
-        <footer className="mt-6 flex justify-end gap-2 border-t border-[#f0edf4] pt-4">
-          <button type="button" disabled={saving} onClick={onClose} className="rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{t("cancel")}</button>
-          <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#584792] disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <UploadCloud size={16} />}{saving ? `${t("uploading")} ${progress.percentage}%` : t("save")}</button>
-        </footer>
-      </form>
+        {!processed ? (
+          <form onSubmit={processZip} className="space-y-5">
+            <label className="block cursor-pointer rounded-xl border-2 border-dashed border-[#dcd4ec] bg-[#fbfaff] p-6 transition hover:border-[#9d8bcf] hover:bg-[#f8f5ff]">
+              <input type="file" accept=".zip,application/zip" className="sr-only" disabled={saving} onChange={(event) => setZip(event.target.files?.[0] || null)} />
+              <span className="flex items-center gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-[#725fab] shadow-sm"><UploadCloud size={22} /></span><span className="min-w-0"><b className="block truncate text-sm text-[#3d3653]">{zip?.name || t("gameZip")}</b><small className="mt-1 block text-xs leading-relaxed text-[#81798f]">{zip ? `${(zip.size / (1024 * 1024)).toFixed(1)} MB · ${t("backendWillValidate")}` : t("zipHint")}</small></span></span>
+            </label>
+            {saving && <div className="space-y-2" aria-live="polite"><div className="flex justify-between text-xs text-[#746b84]"><span>{t(progress.phase === "upload" ? "uploadingZip" : "processingZip")}</span><span>{progress.percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-[#eeeaf4]"><div className="h-full rounded-full bg-[#7868b1] transition-all" style={{ width: `${progress.percentage}%` }} /></div></div>}
+            {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">{error}</p>}
+            <footer className="flex justify-end gap-2 border-t border-[#f0edf4] pt-4"><button type="button" disabled={saving} onClick={() => void close()} className="rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{t("cancel")}</button><button type="submit" disabled={saving || !zip} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#584792] disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <UploadCloud size={16} />}{saving ? t("processingZip") : t("uploadAndValidate")}</button></footer>
+          </form>
+        ) : (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-800"><span className="inline-flex items-center gap-2 font-semibold"><Check size={17} />{t("zipValidated")}</span><span>{processed.fileCount} {t("extractedFiles")}</span></div>
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+              <div className="space-y-4">
+                <div className="rounded-xl border border-[#ebe7f1] bg-[#fbfaff] p-4">
+                  <p className="mb-3 text-sm font-bold text-[#3c3551]">{t("gameDetails")}</p>
+                  <div className="space-y-4">
+                    {languages.map(({ code, label }) => <div key={code} className="grid gap-3 rounded-lg border border-[#f0edf4] bg-white p-3 sm:grid-cols-[90px_1fr]">
+                      <div className="pt-2 text-xs font-bold text-[#746a8b]">{t(label)}</div>
+                      <div className="grid gap-3">
+                        <input required maxLength={180} value={titles[code]} onChange={(event) => updateRecord(setTitles, code, event.target.value)} placeholder={t("titleLabel")} className="w-full rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#8b78c3] focus:ring-2 focus:ring-[#8b78c3]/15" />
+                        <textarea maxLength={5000} rows={2} value={descriptions[code]} onChange={(event) => updateRecord(setDescriptions, code, event.target.value)} placeholder={t("description")} className="w-full resize-y rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#8b78c3] focus:ring-2 focus:ring-[#8b78c3]/15" />
+                        <input maxLength={100} value={subjects[code]} onChange={(event) => updateRecord(setSubjects, code, event.target.value)} placeholder={t("subject")} className="w-full rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#8b78c3] focus:ring-2 focus:ring-[#8b78c3]/15" />
+                      </div>
+                    </div>)}
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("grade")}<select value={grade} onChange={(event) => setGrade(event.target.value)} className="rounded-lg border border-[#e7e2ee] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#8b78c3]">{["All grades", ...Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)].map((value) => <option key={value} value={value}>{value === "All grades" ? t("allGrades") : value}</option>)}</select></label>
+                  <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("duration")}<div className="flex items-center gap-2"><input type="number" min="1" max="90" value={duration} onChange={(event) => setDuration(event.target.value)} className="w-full rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm font-normal outline-none focus:border-[#8b78c3]" /><span className="text-sm font-normal">{t("minutes")}</span></div></label>
+                </div>
+              </div>
+              <section className="overflow-hidden rounded-xl border border-[#e9e5f0] bg-white">
+                <header className="flex flex-wrap items-start justify-between gap-2 border-b border-[#f0edf4] px-4 py-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#887aa9]">{t("preview")}</p><h3 className="mt-1 text-sm font-bold text-[#302a41]">{titles[language] || titles.en || t("previewTitle")}</h3><p className="mt-1 text-xs text-[#777087]">{subjects[language] || subjects.en} · {grade}</p></div><a href={processed.entryUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#e9e5ef] px-2.5 py-2 text-xs font-semibold text-[#6654a6] hover:bg-[#f7f4ff]"><ExternalLink size={13} />{t("openGame")}</a></header>
+                <iframe title={titles[language] || titles.en || t("previewTitle")} src={processed.entryUrl} sandbox="allow-scripts allow-forms allow-pointer-lock" allow="fullscreen; gamepad" allowFullScreen referrerPolicy="no-referrer" className="h-[min(62vh,620px)] min-h-[360px] w-full border-0 bg-white" />
+              </section>
+            </div>
+            {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">{error}</p>}
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-[#f0edf4] pt-4"><button type="button" disabled={saving} onClick={() => void close()} className="mr-auto rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{t("cancel")}</button><button type="button" disabled={saving} onClick={() => void saveGame("DRAFT")} className="rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{saving ? t("saving") : t("saveDraft")}</button><button type="button" disabled={saving} onClick={() => void saveGame("PUBLISHED")} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#584792] disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{saving ? t("publishing") : t("publishGame")}</button></footer>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

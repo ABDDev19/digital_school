@@ -61,7 +61,7 @@ function toPrismaTranslations(translations) {
   }));
 }
 
-function validatePublishedGame(type, status, data) {
+function validatePublishedGame(type, status, data, translations = []) {
   if (type !== "GAME" || status !== "PUBLISHED") return;
   let url;
   try { url = new URL(data?.entryUrl); } catch { url = null; }
@@ -69,14 +69,31 @@ function validatePublishedGame(type, status, data) {
   if (!url || url.protocol !== "https:" || !isVercelPublicBlob) {
     throw new HttpError(422, "Upload a playable ZIP game before publishing it.", "GAME_UPLOAD_REQUIRED");
   }
-  if (!Array.isArray(data.assetPaths) || data.assetPaths.length < 1 || data.assetPaths.length > 250) {
+  const prefix = data?.storagePrefix;
+  const validPrefix = typeof prefix === "string" && /^games\/[a-zA-Z0-9-]+\/(?:[a-zA-Z0-9-]+\/)?$/.test(prefix);
+  const assetPaths = data?.assetPaths;
+  if (!validPrefix || !Array.isArray(assetPaths) || assetPaths.length < 1 || assetPaths.length > 250
+    || assetPaths.some((path) => typeof path !== "string" || !path.startsWith(prefix) || path.slice(prefix.length).split("/").some((part) => !part || part === "." || part === ".."))) {
     throw new HttpError(422, "The uploaded game files are missing.", "GAME_UPLOAD_REQUIRED");
+  }
+  const indexPath = `${prefix}index.html`;
+  let entryPath = "";
+  try { entryPath = decodeURIComponent(url.pathname); } catch { entryPath = ""; }
+  if (!assetPaths.includes(indexPath) || !entryPath.endsWith(`/${indexPath}`)) {
+    throw new HttpError(422, "The uploaded game entry file is missing.", "GAME_UPLOAD_REQUIRED");
+  }
+  const translationByLanguage = new Map(translations.map((translation) => [translation.language.toLowerCase(), translation]));
+  const subjectTranslations = data?.subjectTranslations;
+  if (["en", "fa", "ps"].some((language) => !translationByLanguage.get(language)?.summary?.trim())
+    || ["en", "fa", "ps"].some((language) => typeof subjectTranslations?.[language] !== "string" || !subjectTranslations[language].trim())) {
+    throw new HttpError(422, "Add a title, description, and subject in English, Dari, and Pashto before publishing.", "GAME_DETAILS_REQUIRED");
   }
 }
 
 async function deleteGameAssets(item) {
   if (item.type !== "GAME" || !Array.isArray(item.data?.assetPaths)) return;
-  const prefix = `games/${item.id}/`;
+  const prefix = typeof item.data.storagePrefix === "string" ? item.data.storagePrefix : `games/${item.id}/`;
+  if (!/^games\/[a-zA-Z0-9-]+\/(?:[a-zA-Z0-9-]+\/)?$/.test(prefix)) return;
   const paths = [...new Set(item.data.assetPaths.filter((path) => typeof path === "string" && path.startsWith(prefix)))];
   if (!paths.length) return;
   try {
@@ -128,7 +145,7 @@ router.post("/", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) 
   if (content.status === "PUBLISHED" && translations.length !== 3) {
     throw new HttpError(422, "Add English, Dari, and Pashto translations before publishing.", "TRANSLATIONS_REQUIRED");
   }
-  validatePublishedGame(content.type, content.status || "DRAFT", content.data);
+  validatePublishedGame(content.type, content.status || "DRAFT", content.data, translations);
 
   const item = await prisma.$transaction(async (tx) => {
     const created = await tx.contentItem.create({
@@ -187,7 +204,7 @@ router.patch("/:id", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, r
         throw new HttpError(422, "Add English, Dari, and Pashto translations before publishing.", "TRANSLATIONS_REQUIRED");
       }
     }
-    validatePublishedGame(updated.type, updated.status, updated.data);
+    validatePublishedGame(updated.type, updated.status, updated.data, updated.translations);
 
     await writeAudit(tx, req, "UPDATE", updated.id, { status: updated.status, slug: updated.slug });
     return updated;

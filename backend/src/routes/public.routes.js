@@ -15,12 +15,14 @@ const querySchema = z.object({
 
 function toPublicItem(item, language = "en") {
   const { data, translations, createdById, updatedById, ...visible } = item;
-  const categoryTranslations = data?.categoryTranslations && typeof data.categoryTranslations === "object" ? data.categoryTranslations : {};
+  const subjectTranslations = data?.subjectTranslations && typeof data.subjectTranslations === "object" ? data.subjectTranslations : {};
+  const subject = subjectTranslations[language] || data?.subject || data?.category || "";
   return {
     ...visible,
     ...(item.type === "GAME" ? {
       game: {
-        category: categoryTranslations[language] || data?.category || "",
+        subject,
+        category: subject,
         grade: data?.grade || "All grades",
         durationMinutes: data?.durationMinutes || null,
         entryUrl: data?.entryUrl || null,

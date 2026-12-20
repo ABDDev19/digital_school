@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
-    "fflate": "^0.8.4",
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
