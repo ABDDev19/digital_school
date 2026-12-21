@@ -34,6 +34,7 @@ import {
   FlaskConical,
   Flame,
   Globe2,
+  Gamepad2,
   GraduationCap,
   Heart,
   House,
@@ -77,8 +78,25 @@ import { apiRequest } from "../lib/api.js";
 import { gameText } from "../lib/gameCopy.js";
 
 export function StudentDashboard() {
-  const { user, xp, streak, t } = useApp();
+  const { user, xp, streak, t, language } = useApp();
+  const [dashboardGames, setDashboardGames] = useState([]);
   const grade = user?.grade || "Grade 5";
+  useEffect(() => {
+    let active = true;
+    apiRequest(`/api/content?type=GAME&lang=${encodeURIComponent(language)}&limit=3`)
+      .then(({ items: content = [] }) => {
+        if (!active) return;
+        setDashboardGames(content.filter((item) => item.game?.entryUrl).map((item) => ({
+          slug: item.slug,
+          name: item.translation?.title || item.slug,
+          detail: item.translation?.summary || "",
+          subject: item.game.subject || item.game.category || "",
+          grade: item.game.grade || "All grades",
+        })));
+      })
+      .catch(() => { if (active) setDashboardGames([]); });
+    return () => { active = false; };
+  }, [language]);
   return (
     <div className="student-dashboard">
       <PageTitle
@@ -158,6 +176,23 @@ export function StudentDashboard() {
           <span><LocalizedText>You're right on track</LocalizedText></span>
         </div>
       </div>
+      <section className="content-panel dashboard-games-panel">
+        <div className="panel-heading">
+          <div>
+            <span className="eyebrow">{gameText(language, "dashboardGames")}</span>
+            <h2>{gameText(language, "dashboardGamesIntro")}</h2>
+          </div>
+          <Link to="/student/games">{gameText(language, "viewAllGames")} <ArrowRight size={15} /></Link>
+        </div>
+        {dashboardGames.length ? (
+          <div className="games-grid">
+            {dashboardGames.map((game) => <Link to={`/student/games/${game.slug}`} key={game.slug} className="game-card">
+              <div className="game-card-art mint"><span><Monitor size={24} /></span><small>{game.grade}</small><i>✦</i></div>
+              <div className="game-card-copy"><span className="tiny-tag">{game.subject}</span><h3>{game.name}</h3><p>{game.detail}</p><div><span><Gamepad2 size={14} /> {gameText(language, "playNow")}</span><span className="round-arrow"><ArrowRight size={16} /></span></div></div>
+            </Link>)}
+          </div>
+        ) : <p className="mt-4 rounded-xl bg-[#f6f7fc] px-4 py-6 text-sm text-[#7b879b]">{gameText(language, "teacherGamesEmpty")}</p>}
+      </section>
       <div className="dashboard-lower">
         <section className="content-panel continue-panel">
           <div className="panel-heading">
