@@ -14,6 +14,7 @@ import { libraryText } from "./lib/libraryCopy.js";
 const lazyNamed = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
 const publicPage = (name) => lazyNamed(() => import("./pages/PublicPages.jsx"), name);
 const studentPage = (name) => lazyNamed(() => import("./pages/StudentPages.jsx"), name);
+const studentContentPage = (name) => lazyNamed(() => import("./pages/StudentContentPages.jsx"), name);
 const adminPage = (name) => lazyNamed(() => import("./pages/AdminPages.jsx"), name);
 const bookPage = (name) => lazyNamed(() => import("./pages/BookLibraryPage.jsx"), name);
 
@@ -24,14 +25,14 @@ const ContactPage = publicPage("ContactPage");
 const AuthPage = lazyNamed(() => import("./pages/AuthPage.jsx"), "AuthPage");
 const StudentBookDetailPage = bookPage("StudentBookDetailPage");
 const StudentBooksPage = bookPage("StudentBooksPage");
-const StudentDashboard = studentPage("StudentDashboard");
-const StudentLearning = studentPage("StudentLearning");
-const StudentSubjects = studentPage("StudentSubjects");
-const StudentSubject = studentPage("StudentSubject");
-const StudentChapter = studentPage("StudentChapter");
-const StudentLesson = studentPage("StudentLesson");
-const StudentGames = studentPage("StudentGames");
-const StudentGame = studentPage("StudentGame");
+const StudentDashboard = studentContentPage("StudentDashboard");
+const StudentLearning = studentContentPage("StudentLearning");
+const StudentSubjects = studentContentPage("StudentSubjects");
+const StudentSubject = studentContentPage("StudentSubject");
+const StudentChapter = studentContentPage("StudentChapter");
+const StudentLesson = studentContentPage("StudentLesson");
+const StudentGames = studentContentPage("StudentGames");
+const StudentGame = studentContentPage("StudentGame");
 const StudentQuizzes = studentPage("StudentQuizzes");
 const StudentQuiz = studentPage("StudentQuiz");
 const StudentProgress = studentPage("StudentProgress");
@@ -41,6 +42,7 @@ const StudentProfile = studentPage("StudentProfile");
 const StudentSettings = studentPage("StudentSettings");
 const AdminDashboard = adminPage("AdminDashboard");
 const AdminSectionPage = adminPage("AdminSectionPage");
+const AdminCurriculumPage = lazyNamed(() => import("./pages/AdminCurriculumPage.jsx"), "AdminCurriculumPage");
 const AdminGamesPage = lazyNamed(() => import("./pages/AdminGamesPage.jsx"), "AdminGamesPage");
 const AdminQuizManager = adminPage("AdminQuizManager");
 const AdminMedia = adminPage("AdminMedia");
@@ -112,16 +114,16 @@ function App() {
             />
             <Route
               path="subjects"
-              element={<AdminSectionPage section="subjects" />}
+              element={<AdminCurriculumPage type="SUBJECT" />}
             />
             <Route path="books" element={<AdminBooksPage />} />
             <Route
               path="chapters"
-              element={<AdminSectionPage section="chapters" />}
+              element={<AdminCurriculumPage type="CHAPTER" />}
             />
             <Route
               path="lessons"
-              element={<AdminSectionPage section="lessons" />}
+              element={<AdminCurriculumPage type="LESSON" />}
             />
             <Route path="quizzes" element={<AdminQuizManager />} />
             <Route

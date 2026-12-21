@@ -28,6 +28,9 @@ function toPublicItem(item, language = "en") {
         entryUrl: data?.entryUrl || null,
       },
     } : {}),
+    ...(item.type === "SUBJECT" ? {
+      subject: { grade: data?.grade || "All grades" },
+    } : {}),
     translation: translations[0] ?? null,
   };
 }
