@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Trash2, UploadCloud, X } from "lucide-react";
+import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Star, Trash2, UploadCloud, X } from "lucide-react";
 import { apiRequest } from "../lib/api.js";
 import { discardGameUploads, uploadGameZip } from "../lib/gameUploads.js";
 import { gameText } from "../lib/gameCopy.js";
@@ -94,6 +94,24 @@ export function AdminGamesPage() {
     }
   };
 
+  const setFeatured = async (item) => {
+    setBusyId(item.id);
+    setActionError("");
+    try {
+      for (const current of items) {
+        if (current.isFeatured && current.id !== item.id) {
+          await apiRequest(`/api/admin/content/${encodeURIComponent(current.id)}`, { method: "PATCH", body: { isFeatured: false } });
+        }
+      }
+      await apiRequest(`/api/admin/content/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { isFeatured: !item.isFeatured } });
+      await refresh();
+    } catch {
+      setActionError(t("featureFailed"));
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const sorted = useMemo(() => [...items].sort((a, b) => a.sortOrder - b.sortOrder || a.slug.localeCompare(b.slug)), [items]);
 
   return (
@@ -132,6 +150,7 @@ export function AdminGamesPage() {
                 <th className="px-5 py-3 text-start">{t("tableName")}</th>
                 <th className="px-4 py-3 text-start">{t("tableSubject")}</th>
                 <th className="px-4 py-3 text-start">{t("tableGrade")}</th>
+                <th className="px-4 py-3 text-start">{t("featuredLabel")}</th>
                 <th className="px-4 py-3 text-start">{t("tableStatus")}</th>
                 <th className="px-5 py-3 text-end">{t("tableActions")}</th>
               </tr></thead>
@@ -144,8 +163,10 @@ export function AdminGamesPage() {
                     <td className="px-5 py-4"><div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff3dc] text-[#c28123]"><Gamepad2 size={18} /></span><div><p className="font-semibold text-[#302a41]">{translation.title}</p><p className="mt-1 max-w-sm truncate text-xs text-[#918b9c]">{translation.summary || item.slug}</p></div></div></td>
                     <td className="px-4 py-4">{subject}</td>
                     <td className="px-4 py-4">{item.data?.grade || t("allGrades")}</td>
+                    <td className="px-4 py-4">{item.isFeatured ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"><Star size={12} fill="currentColor" />{t("featuredLabel")}</span> : <span className="text-xs text-[#8e8798]">—</span>}</td>
                     <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{item.status === "PUBLISHED" ? t("published") : t("draft")}</span></td>
                     <td className="px-5 py-4"><div className="flex justify-end gap-2">
+                      {item.status === "PUBLISHED" && <button type="button" disabled={busyId === item.id} title={t(item.isFeatured ? "unfeatureGame" : "featureGame")} aria-label={t(item.isFeatured ? "unfeatureGame" : "featureGame")} aria-pressed={!!item.isFeatured} onClick={() => void setFeatured(item)} className={`grid size-9 place-items-center rounded-lg border disabled:opacity-50 ${item.isFeatured ? "border-amber-200 bg-amber-50 text-amber-700" : "border-[#e9e5ef] text-[#8b8396] hover:bg-[#f7f4ff]"}`}><Star size={15} fill={item.isFeatured ? "currentColor" : "none"} /></button>}
                       {item.data?.entryUrl && <a href={item.data.entryUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#e9e5ef] px-3 py-2 text-xs font-semibold text-[#6654a6] hover:bg-[#f7f4ff]"><ExternalLink size={13} />{t("preview")}</a>}
                       {item.status !== "PUBLISHED" && item.data?.entryUrl && <button type="button" disabled={busyId === item.id} onClick={() => void publish(item)} className="rounded-lg bg-[#6654a6] px-3 py-2 text-xs font-semibold text-white hover:bg-[#584792] disabled:opacity-50">{busyId === item.id ? t("publishing") : t("publish")}</button>}
                       <button type="button" disabled={busyId === item.id} aria-label={t("delete")} onClick={() => void remove(item)} className="grid size-9 place-items-center rounded-lg border border-rose-100 text-rose-600 hover:bg-rose-50 disabled:opacity-50">{busyId === item.id ? <LoaderCircle size={16} className="animate-spin" /> : <Trash2 size={16} />}</button>
