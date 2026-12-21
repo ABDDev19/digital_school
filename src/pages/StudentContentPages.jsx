@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Gamepad2, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Calculator, ChevronRight, FlaskConical, Gamepad2, Globe2, LoaderCircle, Monitor } from "lucide-react";
 import { useApp } from "../context/AppContext.jsx";
 import { usePublicContent, usePublicContentItem } from "../lib/usePublicContent.js";
 import { gameText } from "../lib/gameCopy.js";
@@ -49,15 +49,50 @@ function SectionHeading({ eyebrow, title, link, to }) {
   </div>;
 }
 
+function gameIcon(item) {
+  const subject = `${item.game?.subject || item.game?.category || ""}`.toLowerCase();
+  if (/math|algebra|number|ریاضی|رياضيات|ریاض/.test(subject)) return Calculator;
+  if (/science|biology|physics|chemistry|علوم|ساینس/.test(subject)) return FlaskConical;
+  if (/geography|world|history|جغراف|تاریخ|نړۍ/.test(subject)) return Globe2;
+  if (/computer|coding|technology|کمپیوټر|ټکنال/.test(subject)) return Monitor;
+  return Gamepad2;
+}
+
+function gameTone(item) {
+  const subject = `${item.game?.subject || item.game?.category || ""}`.toLowerCase();
+  if (/math|number/.test(subject)) return "bg-[#e8eee7] text-[#526c57]";
+  if (/science|biology|physics|chemistry/.test(subject)) return "bg-[#e5edf0] text-[#4c6c79]";
+  if (/geography|world|history/.test(subject)) return "bg-[#f0e8da] text-[#806948]";
+  if (/computer|coding|technology/.test(subject)) return "bg-[#eae6ef] text-[#6b5a80]";
+  return "bg-[#f1e9df] text-[#765f4d]";
+}
+
 function GameCard({ item, language }) {
-  return <Link to={`/student/games/${item.slug}`} className="group flex min-h-40 flex-col justify-between rounded-xl border border-[#e6e3dc] bg-white p-4 transition-colors hover:border-[#bcb5cd] hover:bg-[#fdfcff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#76699d]">
-    <div className="flex items-start gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#f0eee8] text-[#655d52]"><Gamepad2 size={20} /></span>
-      <div className="min-w-0"><span className="text-[11px] font-semibold uppercase tracking-wide text-[#817a70]">{item.game?.subject || item.game?.category || gameText(language, "schoolGame")}</span><h3 className="mb-0 mt-1 text-base font-bold text-[#302d28]">{titleOf(item)}</h3></div>
+  const Icon = gameIcon(item);
+  return <Link to={`/student/games/${item.slug}`} className="group w-[218px] shrink-0 overflow-hidden rounded-xl border border-[#e4e1da] bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[#bcb5cd] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#76699d] sm:w-[238px]">
+    <div className={`relative grid aspect-[16/10] place-items-center ${gameTone(item)}`}>
+      <Icon size={42} strokeWidth={1.5} aria-hidden="true" />
+      <span className="absolute bottom-2.5 start-3 rounded-full bg-white/85 px-2 py-1 text-[10px] font-semibold text-[#504a41]">{gradeOf(item)}</span>
+      <span className="absolute bottom-2.5 end-3 text-[10px] font-bold uppercase tracking-wide">{item.game?.subject || item.game?.category || gameText(language, "schoolGame")}</span>
     </div>
-    <p className="mb-3 mt-4 line-clamp-2 text-sm leading-6 text-[#716c63]">{summaryOf(item) || gameText(language, "noGameDescription")}</p>
-    <div className="flex items-center justify-between border-t border-[#f0eee9] pt-3 text-xs text-[#79736a]"><span>{gradeOf(item)}</span><span className="inline-flex items-center gap-1 font-semibold text-[#514483]">{gameText(language, "playNow")}<ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" /></span></div>
+    <div className="p-3.5"><h3 className="m-0 truncate text-sm font-bold text-[#302d28]">{titleOf(item)}</h3><p className="mb-3 mt-1.5 line-clamp-2 min-h-10 text-xs leading-5 text-[#716c63]">{summaryOf(item) || gameText(language, "noGameDescription")}</p><span className="inline-flex items-center gap-1 text-xs font-semibold text-[#514483]">{gameText(language, "playNow")}<ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" /></span></div>
   </Link>;
+}
+
+function GameShelf({ title, items, language }) {
+  if (!items.length) return null;
+  return <section className="min-w-0">
+    <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="m-0 text-lg font-bold text-[#302d28]">{title}</h2><span className="text-xs text-[#817b72]">{items.length}</span></div>
+    <div className="flex gap-3 overflow-x-auto pb-3 [scrollbar-color:#c8c2b7_transparent] [scrollbar-width:thin]">{items.map((item) => <GameCard key={item.id} item={item} language={language} />)}</div>
+  </section>;
+}
+
+function FeaturedGame({ item, language }) {
+  const Icon = gameIcon(item);
+  return <section className="grid overflow-hidden rounded-2xl border border-[#393344] bg-[#302b38] text-white md:grid-cols-[1.1fr_.9fr]">
+    <div className="flex flex-col items-start justify-center p-5 sm:p-7"><p className="m-0 text-[11px] font-bold uppercase tracking-[.15em] text-[#c9bddf]">{gameText(language, "spotlight")}</p><p className="mb-0 mt-3 text-xs font-semibold uppercase tracking-wide text-[#d7d0e0]">{item.game?.subject || item.game?.category || gameText(language, "schoolGame")} · {gradeOf(item)}</p><h2 className="mb-0 mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{titleOf(item)}</h2>{summaryOf(item) && <p className="mb-0 mt-2 max-w-xl text-sm leading-6 text-[#ded9e5]">{summaryOf(item)}</p>}<Link to={`/student/games/${item.slug}`} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#302b38] hover:bg-[#f0edf4]">{gameText(language, "playNow")}<ArrowRight size={16} /></Link></div>
+    <div className={`relative hidden min-h-56 items-center justify-center border-s border-white/10 md:flex ${gameTone(item)}`}><span className="grid size-28 place-items-center rounded-2xl border border-current/15 bg-white/45"><Icon size={58} strokeWidth={1.3} aria-hidden="true" /></span></div>
+  </section>;
 }
 
 function SubjectCard({ item, language }) {
@@ -97,7 +132,7 @@ export function StudentDashboard() {
 
     <section>
       <SectionHeading eyebrow={gameText(language, "gameLibraryEyebrow")} title={gameText(language, "dashboardGamesIntro")} link={gameText(language, "viewAllGames")} to="/student/games" />
-      {gamesLoading ? <LoadingState language={language} /> : games.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{games.map((item) => <GameCard key={item.id} item={item} language={language} />)}</div> : <EmptyState language={language} message={gameText(language, "noPublishedGames")} to="/student/games" linkLabel={gameText(language, "viewAllGames")} />}
+      {gamesLoading ? <LoadingState language={language} /> : games.length ? <div className="flex gap-3 overflow-x-auto pb-3 [scrollbar-color:#c8c2b7_transparent] [scrollbar-width:thin]">{games.map((item) => <GameCard key={item.id} item={item} language={language} />)}</div> : <EmptyState language={language} message={gameText(language, "noPublishedGames")} to="/student/games" linkLabel={gameText(language, "viewAllGames")} />}
     </section>
 
     <section>
@@ -177,9 +212,22 @@ export function StudentGames() {
   const games = useMemo(() => items.filter((item) => item.game?.entryUrl && matchesGrade(item, grade)), [grade, items]);
   const categories = useMemo(() => ["All games", ...new Set(games.map((item) => item.game.subject || item.game.category).filter(Boolean))], [games]);
   const filtered = category === "All games" ? games : games.filter((item) => (item.game.subject || item.game.category) === category);
+  const shelves = useMemo(() => {
+    const grouped = new Map();
+    for (const item of filtered) {
+      const shelf = item.game.subject || item.game.category || gameText(language, "schoolGame");
+      grouped.set(shelf, [...(grouped.get(shelf) || []), item]);
+    }
+    return [...grouped.entries()];
+  }, [filtered, language]);
+  const featured = games.find((item) => item.isFeatured) || games[0];
   return <div className="mx-auto max-w-6xl space-y-6 px-4 py-5 sm:px-7 sm:py-7">
     <header className="border-b border-[#e6e3dc] pb-5"><p className="m-0 text-xs font-semibold uppercase tracking-[.14em] text-[#817b72]">{gameText(language, "gameLibraryEyebrow")}</p><h1 className="mb-0 mt-2 text-3xl font-bold tracking-tight text-[#302d28]">{gameText(language, "title")}</h1><p className="mb-0 mt-2 text-sm text-[#706a61]">{gameText(language, "gameLibraryIntro")}</p></header>
-    {loading ? <LoadingState language={language} /> : games.length ? <><div className="flex flex-wrap gap-2">{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${category === item ? "border-[#514483] bg-[#514483] text-white" : "border-[#dedbd4] bg-white text-[#68635b] hover:border-[#aaa1bd]"}`}>{item === "All games" ? gameText(language, "allGames") : item}</button>)}</div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filtered.map((item) => <GameCard key={item.id} item={item} language={language} />)}</div></> : <EmptyState language={language} message={gameText(language, "noPublishedGames")} />}
+    {loading ? <LoadingState language={language} /> : games.length ? <>
+      {featured && <FeaturedGame item={featured} language={language} />}
+      <div className="flex flex-wrap gap-2" aria-label={gameText(language, "browseBySubject")}>{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} aria-pressed={category === item} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${category === item ? "border-[#514483] bg-[#514483] text-white" : "border-[#dedbd4] bg-white text-[#68635b] hover:border-[#aaa1bd]"}`}>{item === "All games" ? gameText(language, "allGames") : item}</button>)}</div>
+      <div className="space-y-7">{shelves.map(([name, items]) => <GameShelf key={name} title={name} items={items} language={language} />)}</div>
+    </> : <EmptyState language={language} message={gameText(language, "noPublishedGames")} />}
   </div>;
 }
 
