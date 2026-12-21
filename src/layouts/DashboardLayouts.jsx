@@ -105,9 +105,10 @@ const studentNav = [
 export function StudentLayout() {
   const { user, signOut, t, toast } = useApp();
   const location = useLocation();
+  const isBookLibrary = location.pathname.startsWith("/student/books");
   const [open, setOpen] = useState(false);
   return (
-    <div className="app-shell student-shell">
+    <div className={"app-shell student-shell " + (isBookLibrary ? "book-library-view" : "")}>
       <aside className={`app-sidebar ${open ? "sidebar-open" : ""}`}>
         <div className="sidebar-top">
           <Brand compact />

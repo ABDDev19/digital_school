@@ -1167,65 +1167,39 @@ export function StudentProfile() {
   );
 }
 
+function SettingsSwitch({checked,onChange,label}) {
+  return <button type="button" className={checked?"settings-switch is-on":"settings-switch"} role="switch" aria-checked={checked} aria-label={label} onClick={()=>onChange(!checked)}><span/></button>;
+}
+function SettingsRow({icon:Icon,title,description,tone="blue",control}) {
+  return <div className="settings-row settings-row-new"><span className={"settings-icon "+tone}><Icon size={19}/></span>
+    <div className="settings-row-copy"><b><LocalizedText>{title}</LocalizedText></b><small><LocalizedText>{description}</LocalizedText></small></div><div className="settings-row-control">{control}</div></div>;
+}
 export function StudentSettings() {
-  const { t, signOut } = useApp();
-  return (
-    <>
-      <PageTitle
-        eyebrow="MAKE IT FEEL LIKE YOU"
-        title="Your learning settings."
-        description="Choose how Little Academy feels and speaks to you."
-      />
-      <div className="settings-list">
-        <div className="settings-row">
-          <span className="settings-icon blue">
-            <Globe2 />
-          </span>
-          <div>
-            <b><LocalizedText>{t("language")}</LocalizedText></b>
-            <small><LocalizedText>Choose the language you prefer.</LocalizedText></small>
-          </div>
-          <LanguagePicker />
-        </div>
-        <div className="settings-row">
-          <span className="settings-icon gold">
-            <Bell />
-          </span>
-          <div>
-            <b><LocalizedText>Learning reminders</LocalizedText></b>
-            <small><LocalizedText>Friendly reminders help you keep a rhythm.</LocalizedText></small>
-          </div>
-          <Toggle defaultChecked />
-        </div>
-        <div className="settings-row">
-          <span className="settings-icon lavender">
-            <Sparkles />
-          </span>
-          <div>
-            <b><LocalizedText>Reduce animations</LocalizedText></b>
-            <small><LocalizedText>Keep things a little calmer while you learn.</LocalizedText></small>
-          </div>
-          <Toggle />
-        </div>
-        <div className="settings-row">
-          <span className="settings-icon peach">
-            <LockKeyhole />
-          </span>
-          <div>
-            <b><LocalizedText>Demo account</LocalizedText></b>
-            <small><LocalizedText>Your profile is stored only in this browser.</LocalizedText></small>
-          </div>
-          <Button
-            variant="outline"
-            size="small"
-            onClick={() => {
-              signOut();
-              window.location.href = "/login";
-            }}><LocalizedText>
-            Log out
-          </LocalizedText></Button>
-        </div>
-      </div>
-    </>
-  );
+  const {signOut,user}=useApp();
+  const defaults={reminders:true,sound:true,calmMotion:false,weeklySummary:true};
+  const [preferences,setPreferences]=useState(()=>{try{return {...defaults,...JSON.parse(window.localStorage.getItem("little-academy-settings")||"{}")};}catch{return defaults;}});
+  const update=(key,value)=>setPreferences((current)=>{const next={...current,[key]:value};window.localStorage.setItem("little-academy-settings",JSON.stringify(next));return next;});
+  const select=(label,value,options)=><select aria-label={label} defaultValue={value}>{options.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>;
+  return <div className="settings-page"><PageTitle eyebrow="YOUR LEARNING SPACE" title="Make it feel like you." description="Set up your language, learning rhythm, and how Little Academy feels on your device."/>
+    <div className="settings-account-card"><div className="settings-account-avatar">{(user?.name||"L").slice(0,1).toUpperCase()}</div>
+      <div className="settings-account-copy"><span><LocalizedText>STUDENT ACCOUNT</LocalizedText></span><b>{user?.name||"Little Academy learner"}</b><small>{user?.email||"Your profile is saved on this device"}</small></div>
+      <Link to="/student/profile" className="settings-account-link"><LocalizedText>Edit profile</LocalizedText><ChevronRight size={16}/></Link></div>
+    <div className="settings-sections">
+      <section className="settings-card"><div className="settings-section-heading"><span><Globe2 size={18}/></span><div><h2><LocalizedText>Language and learning</LocalizedText></h2><p><LocalizedText>Choose the way you learn each day.</LocalizedText></p></div></div>
+        <SettingsRow icon={Languages} title="Website language" description="Use Little Academy in your preferred language." control={<LanguagePicker/>}/>
+        <SettingsRow icon={Target} title="Daily learning goal" description="Pick a small goal that fits your routine." tone="gold" control={select("Daily learning goal","20",[["10","10 minutes"],["20","20 minutes"],["30","30 minutes"]])}/>
+        <SettingsRow icon={BookOpen} title="Reading text size" description="Make lesson and book text comfortable to read." tone="lavender" control={select("Reading text size","normal",[["normal","Standard"],["large","Large"],["larger","Extra large"]])}/>
+      </section>
+      <section className="settings-card"><div className="settings-section-heading"><span><Bell size={18}/></span><div><h2><LocalizedText>Reminders and sound</LocalizedText></h2><p><LocalizedText>Choose which gentle nudges you would like.</LocalizedText></p></div></div>
+        <SettingsRow icon={Bell} title="Learning reminders" description="Keep a friendly reminder for your study time." tone="gold" control={<SettingsSwitch checked={preferences.reminders} onChange={(v)=>update("reminders",v)} label="Learning reminders"/>}/>
+        <SettingsRow icon={Sparkles} title="Game sounds" description="Play small sounds during learning games." tone="peach" control={<SettingsSwitch checked={preferences.sound} onChange={(v)=>update("sound",v)} label="Game sounds"/>}/>
+        <SettingsRow icon={Heart} title="Weekly learning note" description="See a short summary of your learning week." tone="lavender" control={<SettingsSwitch checked={preferences.weeklySummary} onChange={(v)=>update("weeklySummary",v)} label="Weekly learning note"/>}/>
+        <SettingsRow icon={Monitor} title="Reduce animations" description="Use calmer movement across the website." control={<SettingsSwitch checked={preferences.calmMotion} onChange={(v)=>update("calmMotion",v)} label="Reduce animations"/>}/>
+      </section>
+      <section className="settings-card settings-security-card"><div className="settings-section-heading"><span><ShieldCheck size={18}/></span><div><h2><LocalizedText>Account and privacy</LocalizedText></h2><p><LocalizedText>Manage your account and keep your learning space yours.</LocalizedText></p></div></div>
+        <Link to="/forgot-password" className="settings-action-row"><span className="settings-icon peach"><LockKeyhole size={19}/></span><span><b><LocalizedText>Password and sign-in</LocalizedText></b><small><LocalizedText>Open the password recovery page.</LocalizedText></small></span><ChevronRight size={17}/></Link>
+        <button type="button" className="settings-action-row settings-logout" onClick={()=>{signOut();window.location.href="/login";}}><span className="settings-icon lavender"><LogIn size={19}/></span><span><b><LocalizedText>Sign out</LocalizedText></b><small><LocalizedText>Leave this account on the current device.</LocalizedText></small></span><ArrowRight size={17}/></button>
+      </section>
+    </div>
+  </div>;
 }

@@ -68,17 +68,15 @@ function gameTone(item) {
 }
 
 function GameCard({ item, language }) {
-  const Icon = gameIcon(item);
-  return <Link to={`/student/games/${item.slug}`} className="group w-[218px] shrink-0 overflow-hidden rounded-xl border border-[#e4e1da] bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[#bcb5cd] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#76699d] sm:w-[238px]">
-    <div className={`relative grid aspect-[16/10] place-items-center ${gameTone(item)}`}>
-      <Icon size={42} strokeWidth={1.5} aria-hidden="true" />
-      <span className="absolute bottom-2.5 start-3 rounded-full bg-white/85 px-2 py-1 text-[10px] font-semibold text-[#504a41]">{gradeOf(item)}</span>
-      <span className="absolute bottom-2.5 end-3 text-[10px] font-bold uppercase tracking-wide">{item.game?.subject || item.game?.category || gameText(language, "schoolGame")}</span>
-    </div>
-    <div className="p-3.5"><h3 className="m-0 truncate text-sm font-bold text-[#302d28]">{titleOf(item)}</h3><p className="mb-3 mt-1.5 line-clamp-2 min-h-10 text-xs leading-5 text-[#716c63]">{summaryOf(item) || gameText(language, "noGameDescription")}</p><span className="inline-flex items-center gap-1 text-xs font-semibold text-[#514483]">{gameText(language, "playNow")}<ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" /></span></div>
+  const Icon=gameIcon(item);
+  const image=item.game?.thumbnailUrl||item.game?.coverUrl||item.game?.imageUrl||item.thumbnailUrl||item.coverUrl;
+  return <Link to={"/student/games/"+item.slug} className="game-library-card group">
+    <div className="game-library-art">{image?<img src={image} alt="" loading="lazy"/>:<div className={"game-library-art-fallback "+gameTone(item)}><Icon size={58} strokeWidth={1.45}/></div>}
+      <span className="game-library-art-mark"><Icon size={18}/></span></div>
+    <div className="game-library-card-body"><h3 title={titleOf(item)}>{titleOf(item)}</h3>
+      <span className="game-library-play">{gameText(language,"playNow")}<ArrowRight size={15}/></span></div>
   </Link>;
 }
-
 function GameShelf({ title, items, language }) {
   if (!items.length) return null;
   return <section className="min-w-0">
@@ -205,31 +203,16 @@ export function StudentLesson() {
 }
 
 export function StudentGames() {
-  const { language, user } = useApp();
-  const { items, loading } = usePublicContent("GAME", language, 100);
-  const [category, setCategory] = useState("All games");
-  const grade = user?.grade || "All grades";
-  const games = useMemo(() => items.filter((item) => item.game?.entryUrl && matchesGrade(item, grade)), [grade, items]);
-  const categories = useMemo(() => ["All games", ...new Set(games.map((item) => item.game.subject || item.game.category).filter(Boolean))], [games]);
-  const filtered = category === "All games" ? games : games.filter((item) => (item.game.subject || item.game.category) === category);
-  const shelves = useMemo(() => {
-    const grouped = new Map();
-    for (const item of filtered) {
-      const shelf = item.game.subject || item.game.category || gameText(language, "schoolGame");
-      grouped.set(shelf, [...(grouped.get(shelf) || []), item]);
-    }
-    return [...grouped.entries()];
-  }, [filtered, language]);
-  const featured = games.find((item) => item.isFeatured) || games[0];
-  return <div className="mx-auto max-w-6xl space-y-6 px-4 py-5 sm:px-7 sm:py-7">
-    <header className="border-b border-[#e6e3dc] pb-5"><p className="m-0 text-xs font-semibold uppercase tracking-[.14em] text-[#817b72]">{gameText(language, "gameLibraryEyebrow")}</p><h1 className="mb-0 mt-2 text-3xl font-bold tracking-tight text-[#302d28]">{gameText(language, "title")}</h1><p className="mb-0 mt-2 text-sm text-[#706a61]">{gameText(language, "gameLibraryIntro")}</p></header>
-    {loading ? <LoadingState language={language} /> : games.length ? <>
-      {featured && <FeaturedGame item={featured} language={language} />}
-      <div className="flex flex-wrap gap-2" aria-label={gameText(language, "browseBySubject")}>{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} aria-pressed={category === item} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${category === item ? "border-[#514483] bg-[#514483] text-white" : "border-[#dedbd4] bg-white text-[#68635b] hover:border-[#aaa1bd]"}`}>{item === "All games" ? gameText(language, "allGames") : item}</button>)}</div>
-      <div className="space-y-7">{shelves.map(([name, items]) => <GameShelf key={name} title={name} items={items} language={language} />)}</div>
-    </> : <EmptyState language={language} message={gameText(language, "noPublishedGames")} />}
-  </div>;
+  const {language,user}=useApp();
+  const {items,loading}=usePublicContent("GAME",language,100);
+  const grade=user?.grade||"All grades";
+  const games=useMemo(()=>items.filter((item)=>item.game?.entryUrl&&matchesGrade(item,grade)),[grade,items]);
+  return <div className="game-library-page"><header className="game-library-heading"><div>
+    <p>{gameText(language,"gameLibraryEyebrow")}</p><h1>{gameText(language,"title")}</h1><span>{gameText(language,"gameLibraryIntro")}</span>
+  </div><div className="game-library-heading-mark" aria-hidden="true"><Gamepad2 size={30}/></div></header>
+  {loading?<LoadingState language={language}/>:games.length?<div className="game-library-grid">{games.map((item)=><GameCard key={item.id} item={item} language={language}/>)}</div>:<EmptyState language={language} message={gameText(language,"noPublishedGames")}/>}</div>;
 }
+
 
 export function StudentGame() {
   const { gameSlug } = useParams();

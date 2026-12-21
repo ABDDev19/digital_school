@@ -215,7 +215,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
             ? "Admin sign in"
             : "Student sign in";
   return (
-    <AuthLayout>
+    <AuthLayout isAdmin={isAdmin}>
       <div
         className={`auth-card ${mode === "register" ? "auth-card-register" : ""}`}>
         <span className="eyebrow">
