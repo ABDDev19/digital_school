@@ -9,6 +9,15 @@ async function fileFingerprint(file) {
   return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
+function failureSummary(error) {
+  const code = typeof error?.code === "string" && /^[A-Z0-9_]+$/.test(error.code) ? error.code : "";
+  const status = Number.isInteger(error?.status) ? `HTTP ${error.status}` : "";
+  const message = typeof error?.message === "string"
+    ? error.message.replace(/https?:\/\/\S+/g, "[link]").replace(/[\r\n]+/g, " ").slice(0, 180)
+    : "";
+  return [code, status, message].filter(Boolean).join(" · ") || "Request failed";
+}
+
 export default function ImportGameCollectionsModal({ t, onClose, onImported }) {
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -41,8 +50,8 @@ export default function ImportGameCollectionsModal({ t, onClose, onImported }) {
         created += result.created || 0;
         skipped += result.skipped || 0;
         ignored += result.ignored || 0;
-      } catch {
-        failures.push(file.name);
+      } catch (error) {
+        failures.push(`${file.name} (${failureSummary(error)})`);
       }
     }
 
