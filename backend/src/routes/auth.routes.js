@@ -33,6 +33,7 @@ const registerLimiter = rateLimit({
 const loginSchema = z.object({
   email: z.string().trim().email().toLowerCase().max(254),
   password: z.string().min(1).max(200),
+  preferredLanguage: z.enum(["EN", "FA", "PS"]).optional(),
 });
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -74,7 +75,7 @@ router.post("/register", registerLimiter, async (req, res) => {
 
 router.post("/login", loginLimiter, async (req, res, next) => {
   try {
-    const { email, password } = loginSchema.parse(req.body);
+    const { email, password, preferredLanguage } = loginSchema.parse(req.body);
     const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     const validPassword = user ? await bcrypt.compare(password, user.passwordHash) : false;
 
@@ -82,8 +83,11 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       throw new HttpError(401, "Email or password is incorrect.", "INVALID_CREDENTIALS");
     }
 
-    await startSession(user, res);
-    res.json({ user: publicUser(user) });
+    const authenticatedUser = user.role === "STUDENT" && preferredLanguage
+      ? await prisma.user.update({ where: { id: user.id }, data: { preferredLanguage } })
+      : user;
+    await startSession(authenticatedUser, res);
+    res.json({ user: publicUser(authenticatedUser) });
   } catch (error) {
     next(error);
   }

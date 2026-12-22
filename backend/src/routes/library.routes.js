@@ -187,6 +187,23 @@ function studentGrade(req, requestedGrade) {
   return ownGrade;
 }
 
+function studentPreferredBookLanguage(req) {
+  if (req.auth?.user?.role !== "STUDENT") return null;
+  const preferred = String(req.auth.user.preferredLanguage || "").toLowerCase();
+  return ["fa", "ps"].includes(preferred) ? preferred : null;
+}
+
+function effectiveBookLanguage(req, requestedLanguage) {
+  return studentPreferredBookLanguage(req) || requestedLanguage;
+}
+
+function requirePreferredBookLanguage(req, contentLanguage) {
+  const preferred = studentPreferredBookLanguage(req);
+  if (preferred && contentLanguage !== languageMap[preferred]) {
+    throw new HttpError(403, "This book is not in the language selected for your student account.", "BOOK_LANGUAGE_RESTRICTED");
+  }
+}
+
 function publicBook(item, language) {
   const translation = item.translations?.find((entry) => entry.language === languageMap[language]) ?? null;
   const { gradeSubject, translations, coverStorageKey, documentStorageKey, ...book } = item;
@@ -230,17 +247,23 @@ router.get("/subjects", optionalAuth, async (req, res) => {
     lang: languageSchema.default("en"),
     grade: z.coerce.number().int().min(1).max(12).optional(),
   }).parse(req.query);
+  const displayLanguage = effectiveBookLanguage(req, query.lang);
+  const contentLanguage = studentPreferredBookLanguage(req);
   const grade = studentGrade(req, query.grade);
   const subjects = await prisma.subject.findMany({
     where: {
       gradeSubjects: {
         some: {
           ...(grade ? { grade: { number: grade } } : {}),
-          books: { some: { status: "PUBLISHED", translations: { some: { language: languageMap[query.lang] } } } },
+          books: { some: {
+            status: "PUBLISHED",
+            ...(contentLanguage ? { contentLanguage: languageMap[contentLanguage] } : {}),
+            translations: { some: { language: languageMap[displayLanguage] } },
+          } },
         },
       },
     },
-    select: { id: true, slug: true, translations: { where: { language: languageMap[query.lang] } } },
+    select: { id: true, slug: true, translations: { where: { language: languageMap[displayLanguage] } } },
     orderBy: { slug: "asc" },
   });
   res.json({ items: subjects.map((subject) => ({ ...subject, translation: subject.translations[0] ?? null })) });
@@ -256,21 +279,23 @@ router.get("/books", optionalAuth, async (req, res) => {
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(24),
   }).parse(req.query);
+  const displayLanguage = effectiveBookLanguage(req, query.lang);
+  const contentLanguage = studentPreferredBookLanguage(req) || query.contentLanguage;
   const grade = studentGrade(req, query.grade);
   const where = {
     status: "PUBLISHED",
-    translations: { some: { language: languageMap[query.lang] } },
-    ...(query.contentLanguage ? { contentLanguage: languageMap[query.contentLanguage] } : {}),
+    translations: { some: { language: languageMap[displayLanguage] } },
+    ...(contentLanguage ? { contentLanguage: languageMap[contentLanguage] } : {}),
     ...(grade ? { gradeSubject: { grade: { number: grade } } } : {}),
     ...(query.subject ? { gradeSubject: { ...(grade ? { grade: { number: grade } } : {}), subject: { slug: query.subject } } } : {}),
-    ...(query.q ? { translations: { some: { language: languageMap[query.lang], title: { contains: query.q, mode: "insensitive" } } } } : {}),
+    ...(query.q ? { translations: { some: { language: languageMap[displayLanguage], title: { contains: query.q, mode: "insensitive" } } } } : {}),
   };
   const [items, total] = await prisma.$transaction([
     prisma.book.findMany({
       where,
       include: {
-        gradeSubject: { include: { grade: { select: { number: true } }, subject: { include: { translations: { where: { language: languageMap[query.lang] } } } } } },
-        translations: { where: { language: languageMap[query.lang] } },
+        gradeSubject: { include: { grade: { select: { number: true } }, subject: { include: { translations: { where: { language: languageMap[displayLanguage] } } } } } },
+        translations: { where: { language: languageMap[displayLanguage] } },
         _count: { select: { chapters: true } },
       },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
@@ -279,13 +304,19 @@ router.get("/books", optionalAuth, async (req, res) => {
     }),
     prisma.book.count({ where }),
   ]);
-  res.json({ items: items.map((item) => publicBook(item, query.lang)), page: query.page, limit: query.limit, total });
+  res.json({ items: items.map((item) => publicBook(item, displayLanguage)), page: query.page, limit: query.limit, total });
 });
 
 router.get("/books/:slug", optionalAuth, async (req, res) => {
-  const language = languageFromQuery(req.query.lang);
+  const language = effectiveBookLanguage(req, languageFromQuery(req.query.lang));
+  const contentLanguage = studentPreferredBookLanguage(req);
   const item = await prisma.book.findFirst({
-    where: { slug: req.params.slug, status: "PUBLISHED", translations: { some: { language: languageMap[language] } } },
+    where: {
+      slug: req.params.slug,
+      status: "PUBLISHED",
+      ...(contentLanguage ? { contentLanguage: languageMap[contentLanguage] } : {}),
+      translations: { some: { language: languageMap[language] } },
+    },
     include: {
       gradeSubject: { include: { grade: { select: { number: true } }, subject: { include: { translations: { where: { language: languageMap[language] } } } } } },
       translations: { where: { language: languageMap[language] } },
@@ -308,13 +339,14 @@ router.get("/books/:slug", optionalAuth, async (req, res) => {
   if (grade && item.gradeSubject?.grade?.number !== grade) {
     throw new HttpError(403, "This book is outside the grade assigned to your account.", "GRADE_RESTRICTED");
   }
+  requirePreferredBookLanguage(req, item.contentLanguage);
   res.json({ item: publicBook(item, language) });
 });
 
 router.get("/books/:slug/cover", optionalAuth, async (req, res) => {
   const item = await prisma.book.findUnique({
     where: { slug: req.params.slug },
-    select: { status: true, coverStorageKey: true, gradeSubject: { select: { grade: { select: { number: true } } } } },
+    select: { status: true, contentLanguage: true, coverStorageKey: true, gradeSubject: { select: { grade: { select: { number: true } } } } },
   });
   if (!item?.coverStorageKey || (item.status !== "PUBLISHED" && req.auth?.user?.role !== "ADMIN")) {
     throw new HttpError(404, "Book cover not found.", "ASSET_NOT_FOUND");
@@ -323,13 +355,14 @@ router.get("/books/:slug/cover", optionalAuth, async (req, res) => {
   if (grade && item.gradeSubject?.grade?.number !== grade) {
     throw new HttpError(403, "This book is outside the grade assigned to your account.", "GRADE_RESTRICTED");
   }
+  requirePreferredBookLanguage(req, item.contentLanguage);
   await redirectToPrivateBlob(res, item.coverStorageKey);
 });
 
 router.get("/books/:slug/document", optionalAuth, async (req, res) => {
   const item = await prisma.book.findUnique({
     where: { slug: req.params.slug },
-    select: { status: true, documentStorageKey: true, gradeSubject: { select: { grade: { select: { number: true } } } } },
+    select: { status: true, contentLanguage: true, documentStorageKey: true, gradeSubject: { select: { grade: { select: { number: true } } } } },
   });
   if (!item?.documentStorageKey || (item.status !== "PUBLISHED" && req.auth?.user?.role !== "ADMIN")) {
     throw new HttpError(404, "Book PDF not found.", "ASSET_NOT_FOUND");
@@ -338,6 +371,7 @@ router.get("/books/:slug/document", optionalAuth, async (req, res) => {
   if (grade && item.gradeSubject?.grade?.number !== grade) {
     throw new HttpError(403, "This book is outside the grade assigned to your account.", "GRADE_RESTRICTED");
   }
+  requirePreferredBookLanguage(req, item.contentLanguage);
   await redirectToPrivateBlob(res, item.documentStorageKey);
 });
 

@@ -4,7 +4,7 @@ import { useApp } from "../context/AppContext.jsx";
 
 const languageOptions = [
   { code: "en", name: "English", native: "English", direction: "LTR" },
-  { code: "fa", name: "Dari", native: "دری", direction: "RTL" },
+  { code: "fa", name: "Dari / Persian", native: "دری", direction: "RTL" },
   { code: "ps", name: "Pashto", native: "پښتو", direction: "RTL" },
 ];
 

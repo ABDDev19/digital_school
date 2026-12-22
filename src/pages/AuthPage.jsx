@@ -88,7 +88,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
     password: "",
     confirm: "",
     grade: "",
-    language: "en",
+    language,
   });
   const change = (event) =>
     setForm((value) => ({ ...value, [event.target.name]: event.target.value }));
@@ -161,7 +161,11 @@ export function AuthPage({ role = "student", mode = "login" }) {
     try {
       const { user: serverUser } = await apiRequest("/api/auth/login", {
         method: "POST",
-        body: { email: form.email.trim(), password: form.password },
+        body: {
+          email: form.email.trim(),
+          password: form.password,
+          ...(!isAdmin ? { preferredLanguage: form.language.toUpperCase() } : {}),
+        },
       });
       const expectedRole = isAdmin ? "ADMIN" : "STUDENT";
       if (serverUser.role !== expectedRole) {
@@ -294,18 +298,28 @@ export function AuthPage({ role = "student", mode = "login" }) {
                     ))}
                   </select>
                 </label>
-                <div className="field-label">
-                  <span><LocalizedText>Preferred language</LocalizedText></span>
-                  <LanguagePicker
-                    value={form.language}
-                    onChange={(language) => {
-                      setForm((value) => ({ ...value, language }));
-                      setLanguage(language);
-                    }}
-                  />
-                </div>
               </>
             )}
+            {mode === "login" && !isAdmin && <div className="field-label">
+              <span><LocalizedText>Preferred language</LocalizedText></span>
+              <LanguagePicker
+                value={form.language}
+                onChange={(language) => {
+                  setForm((value) => ({ ...value, language }));
+                  setLanguage(language);
+                }}
+              />
+            </div>}
+            {mode === "register" && <div className="field-label">
+              <span><LocalizedText>Preferred language</LocalizedText></span>
+              <LanguagePicker
+                value={form.language}
+                onChange={(language) => {
+                  setForm((value) => ({ ...value, language }));
+                  setLanguage(language);
+                }}
+              />
+            </div>}
             {mode === "login" && !isAdmin && (
               <div className="auth-links">
                 <Link to="/forgot-password"><LocalizedText>Forgot password?</LocalizedText></Link>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, BookOpen, BookText, ExternalLink, Search } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, BookText, ExternalLink, Search } from "lucide-react";
 import { useApp } from "../context/AppContext.jsx";
+import BookCover from "../components/BookCover.jsx";
 import PageTitle from "../components/PageTitle.jsx";
 import { apiAssetUrl, apiRequest } from "../lib/api.js";
 import { languageLabels, libraryText } from "../lib/libraryCopy.js";
@@ -12,11 +13,13 @@ const textOf = (value) => typeof value === "string" ? value : value?.text || "";
 export function StudentBooksPage() {
   const { language, user } = useApp();
   const t = (key, values) => libraryText(language, key, values);
+  const selectedAccountLanguage = String(user?.preferredLanguage || language || "").toLowerCase();
+  const preferredContentLanguage = user?.role === "student" && ["fa", "ps"].includes(selectedAccountLanguage) ? selectedAccountLanguage : "";
   const [books, setBooks] = useState([]);
   const [query, setQuery] = useState("");
   const [grade, setGrade] = useState(String(gradeNumber(user?.grade) || ""));
   const [subject, setSubject] = useState("");
-  const [contentLanguage, setContentLanguage] = useState("");
+  const [contentLanguage, setContentLanguage] = useState(preferredContentLanguage);
   const [subjectOptions, setSubjectOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -25,6 +28,10 @@ export function StudentBooksPage() {
   useEffect(() => {
     if (!grade && user?.grade) setGrade(String(gradeNumber(user.grade)));
   }, [grade, user?.grade]);
+
+  useEffect(() => {
+    setContentLanguage(preferredContentLanguage);
+  }, [preferredContentLanguage]);
 
   useEffect(() => {
     let current = true;
@@ -69,10 +76,11 @@ export function StudentBooksPage() {
         </label>
         <label className="grid gap-1 text-xs font-semibold text-[#695f77]">
           {t("contentLanguage")}
-          <select value={contentLanguage} onChange={(event) => setContentLanguage(event.target.value)} className="rounded-xl border border-[#e7deeb] bg-white px-3 py-3 text-sm text-[#302349] outline-none focus:border-[#6654a6]">
-            <option value="">{t("allLanguages")}</option>
-            {Object.entries(languageLabels[language] || languageLabels.en).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          <select value={contentLanguage} disabled={!!preferredContentLanguage} onChange={(event) => setContentLanguage(event.target.value)} className="rounded-xl border border-[#e7deeb] bg-white px-3 py-3 text-sm text-[#302349] outline-none focus:border-[#6654a6] disabled:cursor-not-allowed disabled:bg-[#f7f4fa]">
+            {!preferredContentLanguage && <option value="">{t("allLanguages")}</option>}
+            {Object.entries(languageLabels[language] || languageLabels.en).filter(([code]) => !preferredContentLanguage || code === preferredContentLanguage).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
           </select>
+          {preferredContentLanguage && <span className="text-[10px] font-normal text-[#82778f]">{t("bookLanguageFromLogin")}</span>}
         </label>
       </section>
 
@@ -81,8 +89,8 @@ export function StudentBooksPage() {
       {!loading && !error && books.length === 0 && <div className="grid min-h-56 place-items-center rounded-3xl border border-dashed border-[#d8cde0] bg-white/60 px-6 text-center"><div><BookText className="mx-auto mb-3 text-[#8c7bb1]" size={30} /><p className="max-w-md text-sm text-[#766b86]">{t("noBooks")}</p></div></div>}
       {!loading && !error && books.length > 0 && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {books.map((book) => <article key={book.id} className="group overflow-hidden rounded-3xl border border-[#eadfcf] bg-[#fffdf8] shadow-[0_5px_0_rgba(71,48,100,.07)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_10px_22px_rgba(71,48,100,.1)]">
-          <div className="relative grid h-48 place-items-center overflow-hidden bg-[#eee8fb]">
-            {book.coverUrl ? <img src={apiAssetUrl(book.coverUrl)} alt={book.translation?.title || ""} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" /> : <div className="grid h-32 w-24 place-items-center rounded-2xl border border-white/80 bg-[#f6c742] text-[#40305f] shadow-[6px_6px_0_rgba(71,48,100,.12)]"><BookOpen size={36} /></div>}
+          <div className="relative grid h-48 place-items-center overflow-hidden bg-[#eee8fb] p-3">
+            <BookCover coverUrl={book.coverUrl} title={book.translation?.title} subject={book.subject?.translation?.name || t("subject")} grade={book.grade} contentLanguage={book.contentLanguage} language={language} className="h-full w-32 transition duration-500 group-hover:scale-[1.03]" />
             <span className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 text-xs font-semibold">
               <span className="rounded-full bg-white/90 px-3 py-1.5 text-[#493b64] backdrop-blur">{t("gradeLabel", { grade: book.grade?.toLocaleString(language) || "—" })}</span>
               <span className="rounded-full bg-white/90 px-3 py-1.5 text-[#493b64] backdrop-blur" lang={book.contentLanguage?.toLowerCase()}>{languageLabels[language]?.[book.contentLanguage?.toLowerCase()] || book.contentLanguage}</span>
@@ -128,7 +136,7 @@ export function StudentBookDetailPage() {
   return <div className="mx-auto grid max-w-5xl gap-7">
     <Link to="/student/books" className="inline-flex items-center gap-2 text-sm font-semibold text-[#6654a6]"><ArrowLeft size={16} />{t("backToLibrary")}</Link>
     <section className="grid overflow-hidden rounded-3xl border border-[#eadfcf] bg-[#fffdf8] shadow-[0_7px_0_rgba(71,48,100,.07)] md:grid-cols-[260px_1fr]">
-      <div className="grid min-h-56 place-items-center bg-[#eee8fb] p-5">{book.coverUrl ? <img src={apiAssetUrl(book.coverUrl)} alt={translation?.title || ""} className="max-h-72 rounded-2xl object-cover shadow-xl" /> : <div className="grid h-44 w-32 place-items-center rounded-2xl bg-[#f6c742] text-[#40305f] shadow-[7px_7px_0_rgba(71,48,100,.14)]"><BookOpen size={48} /></div>}</div>
+      <div className="grid min-h-56 place-items-center bg-[#eee8fb] p-5"><BookCover coverUrl={book.coverUrl} title={translation?.title} subject={book.subject?.translation?.name} grade={book.grade} contentLanguage={book.contentLanguage} language={language} className="h-64 w-44" /></div>
       <div className="grid content-center gap-4 p-6 md:p-9">
         <p className="text-xs font-bold uppercase tracking-wider text-[#9a7185]">{t("gradeLabel", { grade: book.grade?.toLocaleString(language) || "—" })} · {book.subject?.translation?.name}</p>
         <h1 className="text-3xl font-bold text-[#32264d] md:text-4xl">{translation?.title}</h1>

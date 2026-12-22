@@ -14,9 +14,11 @@ const copy = {
     subject: "Subject",
     allSubjects: "All subjects",
     contentLanguage: "Book language",
+    bookLanguageFromLogin: "Book language follows the language selected at sign-in.",
+    bookCoverDescription: "Little Academy display cover for {title}",
     allLanguages: "All book languages",
     english: "English",
-    dari: "Dari",
+    dari: "Dari / Persian",
     pashto: "Pashto",
     title: "Title",
     summary: "Description",
@@ -96,6 +98,8 @@ const copy = {
     subject: "مضمون",
     allSubjects: "همهٔ مضمون‌ها",
     contentLanguage: "زبان کتاب",
+    bookLanguageFromLogin: "زبان کتاب مطابق زبان انتخاب‌شده هنگام ورود است.",
+    bookCoverDescription: "جلد نمایشی آکادمی کوچک برای {title}",
     allLanguages: "همهٔ زبان‌ها",
     english: "انگلیسی",
     dari: "دری",
@@ -178,6 +182,8 @@ const copy = {
     subject: "مضمون",
     allSubjects: "ټول مضمونونه",
     contentLanguage: "د کتاب ژبه",
+    bookLanguageFromLogin: "د کتاب ژبه د ننوتلو پر مهال له ټاکل شوې ژبې سره برابره ده.",
+    bookCoverDescription: "د {title} لپاره د کوچنۍ اکاډمۍ د کتاب پوښ",
     allLanguages: "ټولې ژبې",
     english: "انګلیسي",
     dari: "دري",
@@ -320,7 +326,7 @@ export function libraryText(language, key, values = {}) {
 }
 
 export const languageLabels = {
-  en: { en: "English", fa: "Dari", ps: "Pashto" },
+  en: { en: "English", fa: "Dari / Persian", ps: "Pashto" },
   fa: { en: "انگلیسی", fa: "دری", ps: "پشتو" },
   ps: { en: "انګلیسي", fa: "دري", ps: "پښتو" },
 };
