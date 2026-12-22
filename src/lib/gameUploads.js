@@ -16,8 +16,6 @@ export async function uploadGameZip(file, onProgress) {
       handleUploadUrl: `${API_BASE_URL}/api/admin/games/archive-upload`,
       clientPayload: JSON.stringify({ uploadId }),
       contentType: archiveContentType,
-      addRandomSuffix: false,
-      allowOverwrite: false,
       onUploadProgress: ({ percentage }) => onProgress?.(Math.min(70, Math.floor(percentage * 0.7)), "upload"),
     });
     onProgress?.(72, "processing");
@@ -45,14 +43,12 @@ export async function importGameCollection(file, onProgress) {
       handleUploadUrl: `${API_BASE_URL}/api/admin/games/archive-upload`,
       clientPayload: JSON.stringify({ uploadId }),
       contentType: archiveContentType,
-      addRandomSuffix: false,
-      allowOverwrite: false,
       onUploadProgress: ({ percentage }) => onProgress?.(Math.min(70, Math.floor(percentage * 0.7)), "upload"),
     });
     onProgress?.(72, "processing");
     const result = await apiRequest("/api/admin/games/import-collection", {
       method: "POST",
-      body: { uploadId },
+      body: { uploadId, collectionName: file.name },
     });
     onProgress?.(100, "ready");
     return result;

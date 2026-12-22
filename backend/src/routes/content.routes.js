@@ -110,10 +110,9 @@ function validatePublishedGame(type, status, data, translations = []) {
     || assetPaths.some((path) => typeof path !== "string" || !path.startsWith(prefix) || path.slice(prefix.length).split("/").some((part) => !part || part === "." || part === ".."))) {
     throw new HttpError(422, "The uploaded game files are missing.", "GAME_UPLOAD_REQUIRED");
   }
-  const indexPath = `${prefix}index.html`;
   let entryPath = "";
-  try { entryPath = decodeURIComponent(url.pathname); } catch { entryPath = ""; }
-  if (!assetPaths.includes(indexPath) || !entryPath.endsWith(`/${indexPath}`)) {
+  try { entryPath = decodeURIComponent(url.pathname).replace(/^\/+/, ""); } catch { entryPath = ""; }
+  if (!entryPath.startsWith(prefix) || !assetPaths.includes(entryPath) || !/\.html?$/i.test(entryPath.slice(prefix.length))) {
     throw new HttpError(422, "The uploaded game entry file is missing.", "GAME_UPLOAD_REQUIRED");
   }
   const translationByLanguage = new Map(translations.map((translation) => [translation.language.toLowerCase(), translation]));
