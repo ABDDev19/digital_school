@@ -72,7 +72,7 @@ function GameCard({ item, language }) {
   const image=item.game?.thumbnailUrl||item.game?.coverUrl||item.game?.imageUrl||item.thumbnailUrl||item.coverUrl;
   return <Link to={"/student/games/"+item.slug} className="game-library-card group">
     <div className="game-library-art">{image?<img src={image} alt="" loading="lazy"/>:<div className={"game-library-art-fallback "+gameTone(item)}><Icon size={58} strokeWidth={1.45}/></div>}
-      <span className="game-library-art-mark"><Icon size={18}/></span></div>
+      </div>
     <div className="game-library-card-body"><h3 title={titleOf(item)}>{titleOf(item)}</h3>
       <span className="game-library-play">{gameText(language,"playNow")}<ArrowRight size={15}/></span></div>
   </Link>;
@@ -122,20 +122,34 @@ export function StudentDashboard() {
   const games = useMemo(() => allGames.filter((item) => item.game?.entryUrl && matchesGrade(item, grade)).slice(0, 4), [allGames, grade]);
   const subjects = useMemo(() => allSubjects.filter((item) => matchesGrade(item, grade)).slice(0, 6), [allSubjects, grade]);
 
-  return <div className="mx-auto max-w-6xl space-y-9 px-4 py-5 sm:px-7 sm:py-7">
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e6e3dc] pb-5">
-      <div><p className="m-0 text-xs font-semibold uppercase tracking-[.14em] text-[#817b72]">{today}</p><h1 className="mb-0 mt-2 text-3xl font-bold tracking-tight text-[#302d28]">{gameText(language, "welcomeBack")}, {firstName}</h1><p className="mb-0 mt-2 text-sm text-[#706a61]">{gameText(language, "dashboardIntro")}</p></div>
-      <span className="rounded-full border border-[#dedbd4] bg-white px-3 py-1.5 text-xs font-semibold text-[#68635b]">{grade === "All grades" ? gameText(language, "allGrades") : grade}</span>
-    </header>
-
-    <section>
-      <SectionHeading eyebrow={gameText(language, "gameLibraryEyebrow")} title={gameText(language, "dashboardGamesIntro")} link={gameText(language, "viewAllGames")} to="/student/games" />
-      {gamesLoading ? <LoadingState language={language} /> : games.length ? <div className="flex gap-3 overflow-x-auto pb-3 [scrollbar-color:#c8c2b7_transparent] [scrollbar-width:thin]">{games.map((item) => <GameCard key={item.id} item={item} language={language} />)}</div> : <EmptyState language={language} message={gameText(language, "noPublishedGames")} to="/student/games" linkLabel={gameText(language, "viewAllGames")} />}
+  return <div className="student-dashboard-page">
+    <section className="student-dashboard-hero">
+      <div className="student-dashboard-hero-copy">
+        <span className="student-dashboard-date">{today}</span>
+        <h1>{gameText(language, "welcomeBack")}, {firstName}!</h1>
+        <p>{gameText(language, "dashboardIntro")}</p>
+        <div className="student-dashboard-actions">
+          <Link to="/student/games" className="student-dashboard-primary-action"><Gamepad2 size={17} />{gameText(language, "viewAllGames")}<ArrowRight size={16} /></Link>
+          <span className="student-dashboard-grade">{grade === "All grades" ? gameText(language, "allGrades") : grade}</span>
+        </div>
+      </div>
+      <div className="student-dashboard-art" aria-hidden="true">
+        <span className="student-art-note student-art-note-a">Aa</span>
+        <span className="student-art-note student-art-note-b">2 + 3</span>
+        <span className="student-art-star student-art-star-a">✦</span>
+        <span className="student-art-star student-art-star-b">✦</span>
+        <div className="student-art-book"><BookOpen size={68} strokeWidth={1.45} /></div>
+      </div>
     </section>
 
-    <section>
+    <section className="student-dashboard-section student-dashboard-games">
+      <SectionHeading eyebrow={gameText(language, "gameLibraryEyebrow")} title={gameText(language, "dashboardGamesIntro")} link={gameText(language, "viewAllGames")} to="/student/games" />
+      {gamesLoading ? <LoadingState language={language} /> : games.length ? <div className="student-dashboard-game-grid">{games.map((item) => <GameCard key={item.id} item={item} language={language} />)}</div> : <EmptyState language={language} message={gameText(language, "noPublishedGames")} to="/student/games" linkLabel={gameText(language, "viewAllGames")} />}
+    </section>
+
+    <section className="student-dashboard-section student-dashboard-subjects">
       <SectionHeading eyebrow={gameText(language, "subjectsEyebrow")} title={gameText(language, "subjectsTitle")} link={gameText(language, "viewAllSubjects")} to="/student/subjects" />
-      {subjectsLoading ? <LoadingState language={language} /> : subjects.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{subjects.map((item) => <SubjectCard key={item.id} item={item} language={language} />)}</div> : <EmptyState language={language} message={gameText(language, "noPublishedSubjects")} />}
+      {subjectsLoading ? <LoadingState language={language} /> : subjects.length ? <div className="student-dashboard-subject-grid">{subjects.map((item) => <SubjectCard key={item.id} item={item} language={language} />)}</div> : <EmptyState language={language} message={gameText(language, "noPublishedSubjects")} />}
     </section>
   </div>;
 }
