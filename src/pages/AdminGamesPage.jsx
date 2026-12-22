@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Star, Trash2, UploadCloud, X, Link2, CheckCircle2 } from "lucide-react";
+import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Star, Trash2, UploadCloud, X, Link2, CheckCircle2, Pencil } from "lucide-react";
 import { apiRequest } from "../lib/api.js";
 import { discardGameUploads, uploadGameZip } from "../lib/gameUploads.js";
 import { gameText } from "../lib/gameCopy.js";
@@ -41,6 +41,11 @@ function errorCopyKey(error) {
     GAME_DETAILS_REQUIRED: "noGameDetails",
     EXTERNAL_GAME_REVIEW_REQUIRED: "externalReviewRequired",
     EXTERNAL_GAME_DETAILS_REQUIRED: "externalDetailsRequired",
+    INVALID_GAME_ORIGINAL_URL: "invalidOriginalGameUrl",
+    INVALID_GAME_EMBED_URL: "invalidEmbedGameUrl",
+    GAME_EMBED_NOT_APPROVED: "embedNotApproved",
+    INVALID_GAME_PLAYING_METHOD: "invalidPlayingMethod",
+    INVALID_EMBED_PERMISSION: "invalidEmbedPermission",
   };
   return keys[error?.code] || keys[error?.message] || "saveFailed";
 }
@@ -52,6 +57,7 @@ export function AdminGamesPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
@@ -209,6 +215,7 @@ export function AdminGamesPage() {
                     <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{item.status === "PUBLISHED" ? t("published") : t("draft")}</span></td>
                     <td className="px-5 py-4"><div className="flex justify-end gap-2">
                       {item.status === "PUBLISHED" && <button type="button" disabled={busyId === item.id} title={t(item.isFeatured ? "unfeatureGame" : "featureGame")} aria-label={t(item.isFeatured ? "unfeatureGame" : "featureGame")} aria-pressed={!!item.isFeatured} onClick={() => void setFeatured(item)} className={`grid size-9 place-items-center rounded-lg border disabled:opacity-50 ${item.isFeatured ? "border-amber-200 bg-amber-50 text-amber-700" : "border-[#e9e5ef] text-[#8b8396] hover:bg-[#f7f4ff]"}`}><Star size={15} fill={item.isFeatured ? "currentColor" : "none"} /></button>}
+                      {item.data?.accessType === "EXTERNAL_LINK" && <button type="button" title={t("editGame")} aria-label={t("editGame")} onClick={() => { setEditingItem(item); setModalOpen(true); }} className="grid size-9 place-items-center rounded-lg border border-[#e9e5ef] text-[#087f83] hover:bg-[#f2faf7]"><Pencil size={14} /></button>}
                       {item.data?.entryUrl && <a href={item.data.entryUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#e9e5ef] px-3 py-2 text-xs font-semibold text-[#087f83] hover:bg-[#f2faf7]"><ExternalLink size={13} />{item.data.accessType === "EXTERNAL_LINK" ? t("checkLink") : t("preview")}</a>}
                       {item.data?.accessType === "EXTERNAL_LINK" && !item.data?.linkChecked && <button type="button" disabled={busyId === item.id} onClick={() => void markExternalReviewed(item)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 disabled:opacity-50">{busyId === item.id ? <LoaderCircle size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}{t("markLinkChecked")}</button>}
                       {item.status !== "PUBLISHED" && item.data?.entryUrl && (item.data.accessType !== "EXTERNAL_LINK" || item.data.linkChecked) && <button type="button" disabled={busyId === item.id} onClick={() => void publish(item)} className="rounded-lg bg-[#087f83] px-3 py-2 text-xs font-semibold text-white hover:bg-[#096d72] disabled:opacity-50">{busyId === item.id ? t("publishing") : t("publish")}</button>}
@@ -223,16 +230,26 @@ export function AdminGamesPage() {
         )}
       </section>
 
-      {modalOpen && <AddGameModal t={t} onClose={() => setModalOpen(false)} onSaved={async () => { setModalOpen(false); await refresh(); }} />}
+      {modalOpen && <AddGameModal key={editingItem?.id || "new"} t={t} initialItem={editingItem} onClose={() => { setModalOpen(false); setEditingItem(null); }} onSaved={async () => { setModalOpen(false); setEditingItem(null); await refresh(); }} />}
     </div>
   );
 }
 
-function AddGameModal({ t, onClose, onSaved }) {
-  const [titles, setTitles] = useState(initialText);
-  const [descriptions, setDescriptions] = useState(initialText);
-  const [subjects, setSubjects] = useState(initialText);
-  const [grade, setGrade] = useState("All grades");
+function AddGameModal({ t, initialItem, onClose, onSaved }) {
+  const initialData = initialItem?.data || {};
+  const initialTranslation = initialItem ? languageRecord(initialItem, "en") : { title: "", summary: "" };
+  const initialSubject = initialData.subjectTranslations?.en || initialData.subject || "";
+  const initialOriginalUrl = initialData.originalUrl || initialData.entryUrl || "";
+  const [sourceType, setSourceType] = useState(initialItem ? "EXTERNAL" : "ZIP");
+  const [titles, setTitles] = useState(() => ({ ...initialText, en: initialTranslation.title || "" }));
+  const [descriptions, setDescriptions] = useState(() => ({ ...initialText, en: initialTranslation.summary || "" }));
+  const [subjects, setSubjects] = useState(() => ({ ...initialText, en: initialSubject }));
+  const [originalUrl, setOriginalUrl] = useState(initialOriginalUrl);
+  const [embedUrl, setEmbedUrl] = useState(initialData.embedUrl || "");
+  const [playingMethod, setPlayingMethod] = useState(initialData.playingMethod || "EXTERNAL");
+  const [embeddingPermissionStatus, setEmbeddingPermissionStatus] = useState(initialData.embeddingPermissionStatus || "UNKNOWN");
+  const [originalReviewed, setOriginalReviewed] = useState(!!initialData.linkChecked);
+  const [grade, setGrade] = useState(initialData.grade || "All grades");
   const [duration, setDuration] = useState("5");
   const [zip, setZip] = useState(null);
   const [processed, setProcessed] = useState(null);
@@ -273,13 +290,11 @@ function AddGameModal({ t, onClose, onSaved }) {
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 90) { setError(t("invalidDuration")); return; }
     setSaving(true);
     try {
-      await apiRequest("/api/admin/content", {
-        method: "POST",
+      await apiRequest(initialItem ? `/api/admin/content/${encodeURIComponent(initialItem.id)}` : "/api/admin/content", {
+        method: initialItem ? "PATCH" : "POST",
         body: {
-          type: "GAME",
-          slug: slugFromTitle(titles.en),
+          ...(initialItem ? {} : { type: "GAME", slug: slugFromTitle(titles.en), sortOrder: 0 }),
           status,
-          sortOrder: 0,
           data: {
             grade,
             durationMinutes: minutes,
@@ -303,25 +318,90 @@ function AddGameModal({ t, onClose, onSaved }) {
     }
   };
 
+  const saveExternalGame = async (status) => {
+    setError("");
+    if (!titles.en.trim() || !descriptions.en.trim() || !subjects.en.trim()) { setError(t("externalDetailsRequired")); return; }
+    let source;
+    try { source = new URL(originalUrl); } catch { source = null; }
+    if (!source || source.protocol !== "https:" || source.username || source.password) { setError(t("invalidOriginalGameUrl")); return; }
+    if (status === "PUBLISHED" && !originalReviewed) { setError(t("reviewExternalGame")); return; }
+    if (playingMethod === "EMBEDDED" && (embeddingPermissionStatus !== "ALLOWED" || !embedUrl.trim())) { setError(t("embedNotApproved")); return; }
+    setSaving(true);
+    try {
+      await apiRequest(initialItem ? `/api/admin/content/${encodeURIComponent(initialItem.id)}` : "/api/admin/content", {
+        method: initialItem ? "PATCH" : "POST",
+        body: {
+          ...(initialItem ? {} : { type: "GAME", slug: slugFromTitle(titles.en), sortOrder: 0 }),
+          status,
+          data: {
+            accessType: "EXTERNAL_LINK",
+            provider: source.hostname,
+            originalUrl: source.href,
+            entryUrl: source.href,
+            embedUrl: embedUrl.trim() || null,
+            playingMethod,
+            embeddingPermissionStatus,
+            language: "en",
+            grade,
+            subject: subjects.en.trim(),
+            subjectTranslations: { en: subjects.en.trim() },
+            linkChecked: originalReviewed,
+          },
+          translations: [{ language: "en", title: titles.en.trim(), summary: descriptions.en.trim() }],
+        },
+      });
+      setSaved(true);
+      await onSaved();
+    } catch (saveError) {
+      setError(t(errorCopyKey(saveError)));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const phase = processed ? 2 : 1;
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[#171428]/55 p-3 backdrop-blur-sm" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && void close()}>
       <section className="my-4 max-h-[calc(100vh-2rem)] w-full max-w-5xl overflow-y-auto rounded-2xl border border-white/70 bg-white p-5 shadow-2xl sm:p-7" aria-labelledby="add-game-title">
         <header className="mb-6 flex items-start justify-between gap-4">
-          <div><span className="text-[11px] font-bold uppercase tracking-[.15em] text-[#8a79b7]">{t("workflow")}</span><h2 id="add-game-title" className="mt-1 text-2xl font-bold text-[#2d2741]">{t("addGame")}</h2></div>
+          <div><span className="text-[11px] font-bold uppercase tracking-[.15em] text-[#8a79b7]">{t("workflow")}</span><h2 id="add-game-title" className="mt-1 text-2xl font-bold text-[#2d2741]">{t(initialItem ? "editGame" : "addGame")}</h2></div>
           <button type="button" disabled={saving} onClick={() => void close()} aria-label={t("cancel")} className="grid size-9 place-items-center rounded-lg text-[#817a8f] hover:bg-[#f4f1f8] disabled:opacity-50"><X size={19} /></button>
         </header>
 
-        <div className="mb-6 grid grid-cols-3 gap-2">
+        <div className="mb-5 grid gap-2 sm:grid-cols-2" role="group" aria-label={t("gameSourceType")}>
+          {[['ZIP', "zipGameSource"], ["EXTERNAL", "externalGameSource"]].map(([value, key]) => <button key={value} type="button" disabled={!!initialItem && value === "ZIP"} onClick={() => setSourceType(value)} className={`rounded-xl border px-4 py-3 text-start text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${sourceType === value ? "border-[#087f83] bg-[#eef8f5] text-[#087f83]" : "border-[#e8e5ef] bg-white text-[#665f73] hover:bg-[#faf9fc]"}`}>{t(key)}</button>)}
+        </div>
+
+        {sourceType === "ZIP" && <div className="mb-6 grid grid-cols-3 gap-2">
           {["stepUpload", "stepDetails", "stepPublish"].map((key, index) => {
             const number = index + 1;
             const complete = processed && number === 1;
             const active = number === phase;
             return <div key={key} className={`flex min-w-0 items-center gap-2 border-b-2 px-1 pb-3 text-xs font-semibold sm:text-sm ${active ? "border-[#6654a6] text-[#51418b]" : complete ? "border-emerald-400 text-emerald-700" : "border-[#eeeaf3] text-[#9a94a4]"}`}><span className={`grid size-7 shrink-0 place-items-center rounded-full ${active ? "bg-[#eee9fb]" : complete ? "bg-emerald-50" : "bg-[#f5f3f7]"}`}>{complete ? <Check size={14} /> : number}</span><span className="truncate">{t(key)}</span></div>;
           })}
-        </div>
+        </div>}
 
-        {!processed ? (
+        {sourceType === "EXTERNAL" ? (
+          <div className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input required maxLength={180} value={titles.en} onChange={(event) => updateRecord(setTitles, "en", event.target.value)} placeholder={t("titleLabel")} className="rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#087f83]" />
+              <input maxLength={100} value={subjects.en} onChange={(event) => updateRecord(setSubjects, "en", event.target.value)} placeholder={t("subject")} className="rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#087f83]" />
+              <textarea required maxLength={5000} rows={2} value={descriptions.en} onChange={(event) => updateRecord(setDescriptions, "en", event.target.value)} placeholder={t("description")} className="rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm outline-none focus:border-[#087f83] sm:col-span-2" />
+              <label className="grid gap-1.5 text-xs font-semibold text-[#655d73] sm:col-span-2">{t("originalGameUrl")}<input required type="url" inputMode="url" value={originalUrl} onChange={(event) => { setOriginalUrl(event.target.value); setOriginalReviewed(false); }} placeholder="https://example.org/game" className="rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm font-normal outline-none focus:border-[#087f83]" /></label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("playingMethod")}<select value={playingMethod} onChange={(event) => setPlayingMethod(event.target.value)} className="rounded-lg border border-[#e7e2ee] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#087f83]"><option value="EXTERNAL">{t("externalPlayback")}</option><option value="EMBEDDED">{t("embeddedPlayback")}</option></select></label>
+              <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("embedPermission")}<select value={embeddingPermissionStatus} onChange={(event) => setEmbeddingPermissionStatus(event.target.value)} className="rounded-lg border border-[#e7e2ee] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#087f83]"><option value="UNKNOWN">{t("embedUnknown")}</option><option value="ALLOWED">{t("embedAllowed")}</option><option value="BLOCKED">{t("embedBlocked")}</option></select></label>
+            </div>
+            {playingMethod === "EMBEDDED" && <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("officialEmbedUrl")}<input required type="url" inputMode="url" value={embedUrl} onChange={(event) => setEmbedUrl(event.target.value)} placeholder="https://example.org/embed/game-id" className="rounded-lg border border-[#e7e2ee] px-3 py-2.5 text-sm font-normal outline-none focus:border-[#087f83]" /><small className="font-normal leading-5 text-[#777087]">{t("embedDomainInfo")}</small></label>}
+            <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("grade")}<select value={grade} onChange={(event) => setGrade(event.target.value)} className="w-full rounded-lg border border-[#e7e2ee] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#087f83] sm:max-w-xs">{["All grades", ...Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)].map((value) => <option key={value} value={value}>{value === "All grades" ? t("allGrades") : value}</option>)}</select></label>
+            {originalUrl.startsWith("https://") && <a href={originalUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOriginalReviewed(true)} className="inline-flex items-center gap-2 rounded-lg border border-[#e9e5ef] px-3 py-2 text-xs font-semibold text-[#087f83] hover:bg-[#f2faf7]"><ExternalLink size={14} />{t("checkLink")}</a>}
+            <p className="m-0 rounded-xl border border-[#efdca9] bg-[#fff8e5] px-4 py-3 text-xs leading-5 text-[#6f5d30]">{t("embedPermissionInfo")}</p>
+            {originalReviewed && <p className="m-0 text-xs font-semibold text-emerald-700">{t("linkChecked")}</p>}
+            {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">{error}</p>}
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-[#f0edf4] pt-4"><button type="button" disabled={saving} onClick={() => void close()} className="mr-auto rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{t("cancel")}</button><button type="button" disabled={saving} onClick={() => void saveExternalGame("DRAFT")} className="rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{saving ? t("saving") : t("saveDraft")}</button><button type="button" disabled={saving} onClick={() => void saveExternalGame("PUBLISHED")} className="inline-flex items-center gap-2 rounded-xl bg-[#087f83] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#096d72] disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{saving ? t("publishing") : t("publishGame")}</button></footer>
+          </div>
+        ) : !processed ? (
           <form onSubmit={processZip} className="space-y-5">
             <label className="block cursor-pointer rounded-xl border-2 border-dashed border-[#dcd4ec] bg-[#fbfaff] p-6 transition hover:border-[#9d8bcf] hover:bg-[#f8f5ff]">
               <input type="file" accept=".zip,application/zip" className="sr-only" disabled={saving} onChange={(event) => setZip(event.target.files?.[0] || null)} />

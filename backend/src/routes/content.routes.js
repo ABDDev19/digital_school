@@ -5,6 +5,7 @@ import { prisma } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { optionalAuth, requireRole } from "../middleware/auth.js";
 import { starterGames } from "../data/starter-games.js";
+import { isApprovedGameEmbed, isSecureGameUrl } from "../lib/game-security.js";
 
 const router = Router();
 const contentTypeSchema = z.enum(["PAGE", "SITE_SECTION", "SUBJECT", "CHAPTER", "LESSON", "QUIZ", "GAME"]);
@@ -60,6 +61,28 @@ function toPrismaTranslations(translations) {
     ...values,
     language: language.toUpperCase(),
   }));
+}
+
+function validateGameData(type, data) {
+  if (type !== "GAME" || data?.accessType !== "EXTERNAL_LINK") return;
+  const originalUrl = data.originalUrl || data.entryUrl;
+  if (!isSecureGameUrl(originalUrl)) {
+    throw new HttpError(422, "Use a valid HTTPS URL for the original game.", "INVALID_GAME_ORIGINAL_URL");
+  }
+  const playingMethod = data.playingMethod || "EXTERNAL";
+  if (!["EMBEDDED", "EXTERNAL"].includes(playingMethod)) {
+    throw new HttpError(422, "Choose embedded or external game playback.", "INVALID_GAME_PLAYING_METHOD");
+  }
+  const permissionStatus = data.embeddingPermissionStatus || "UNKNOWN";
+  if (!["UNKNOWN", "ALLOWED", "BLOCKED"].includes(permissionStatus)) {
+    throw new HttpError(422, "Choose a valid embedding permission status.", "INVALID_EMBED_PERMISSION");
+  }
+  if (data.embedUrl && !isSecureGameUrl(data.embedUrl)) {
+    throw new HttpError(422, "Use a valid HTTPS URL for the official embed.", "INVALID_GAME_EMBED_URL");
+  }
+  if (playingMethod === "EMBEDDED" && !isApprovedGameEmbed(originalUrl, data.embedUrl, permissionStatus)) {
+    throw new HttpError(422, "Embedded playback needs an HTTPS embed URL from the original game host or a backend-approved host, and provider permission must be marked allowed.", "GAME_EMBED_NOT_APPROVED");
+  }
 }
 
 function validatePublishedGame(type, status, data, translations = []) {
@@ -170,8 +193,11 @@ router.post("/starter-games", optionalAuth, requireRole("ADMIN", "EDITOR"), asyn
           data: {
             accessType: "EXTERNAL_LINK",
             provider: game.title,
+            originalUrl: game.url,
             entryUrl: game.url,
             language: "en",
+            playingMethod: "EXTERNAL",
+            embeddingPermissionStatus: "UNKNOWN",
             grade: game.grade,
             minGrade: game.minGrade,
             maxGrade: game.maxGrade,
@@ -201,6 +227,7 @@ router.post("/", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) 
   if (content.status === "PUBLISHED" && translations.length !== requiredTranslationCount) {
     throw new HttpError(422, "Add English, Dari, and Pashto translations before publishing.", "TRANSLATIONS_REQUIRED");
   }
+  validateGameData(content.type, content.data);
   validatePublishedGame(content.type, content.status || "DRAFT", content.data, translations);
 
   const item = await prisma.$transaction(async (tx) => {
@@ -254,6 +281,7 @@ router.patch("/:id", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, r
       include: { translations: true },
     });
 
+    validateGameData(updated.type, updated.data);
     if (updated.status === "PUBLISHED") {
       const present = new Set(updated.translations.map((entry) => entry.language));
       const requiredLanguages = updated.type === "GAME" && updated.data?.accessType === "EXTERNAL_LINK" ? ["EN"] : ["EN", "FA", "PS"];
