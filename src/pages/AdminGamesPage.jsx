@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Star, Trash2, UploadCloud, X } from "lucide-react";
+import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Star, Trash2, UploadCloud, X, Link2, CheckCircle2 } from "lucide-react";
 import { apiRequest } from "../lib/api.js";
 import { discardGameUploads, uploadGameZip } from "../lib/gameUploads.js";
 import { gameText } from "../lib/gameCopy.js";
@@ -39,6 +39,8 @@ function errorCopyKey(error) {
     STORAGE_NOT_CONFIGURED: "storageMissing",
     TRANSLATIONS_REQUIRED: "noTitle",
     GAME_DETAILS_REQUIRED: "noGameDetails",
+    EXTERNAL_GAME_REVIEW_REQUIRED: "externalReviewRequired",
+    EXTERNAL_GAME_DETAILS_REQUIRED: "externalDetailsRequired",
   };
   return keys[error?.code] || keys[error?.message] || "saveFailed";
 }
@@ -52,6 +54,8 @@ export function AdminGamesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
+  const [importing, setImporting] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoadError("");
@@ -94,6 +98,38 @@ export function AdminGamesPage() {
     }
   };
 
+  const importStarterGames = async () => {
+    setImporting(true);
+    setActionError("");
+    setActionNotice("");
+    try {
+      const result = await apiRequest("/api/admin/content/starter-games", { method: "POST", body: {} });
+      setActionNotice(t("starterImportResult").replace("{created}", String(result.created)).replace("{skipped}", String(result.skipped)));
+      await refresh();
+    } catch (error) {
+      setActionError(error?.message || t("saveFailed"));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const markExternalReviewed = async (item) => {
+    setBusyId(item.id);
+    setActionError("");
+    try {
+      await apiRequest(`/api/admin/content/${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        body: { data: { ...item.data, linkChecked: true } },
+      });
+      setActionNotice(t("externalMarkedReviewed"));
+      await refresh();
+    } catch (error) {
+      setActionError(error?.message || t("saveFailed"));
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const setFeatured = async (item) => {
     setBusyId(item.id);
     setActionError("");
@@ -120,15 +156,21 @@ export function AdminGamesPage() {
         eyebrow="PLAYFUL LEARNING"
         title={t("title")}
         description={t("intro")}
-        actions={
-          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#584792]">
+        actions={<div className="flex flex-wrap gap-2">
+          <button type="button" disabled={importing} onClick={() => void importStarterGames()} className="inline-flex items-center gap-2 rounded-xl border border-[#cde5df] bg-white px-4 py-3 text-sm font-bold text-[#087f83] shadow-sm transition hover:bg-[#f2faf7] disabled:opacity-60">
+            {importing ? <LoaderCircle size={17} className="animate-spin" /> : <Link2 size={17} />} {importing ? t("importingStarterCollection") : t("importStarterCollection")}
+          </button>
+          <button type="button" onClick={() => setModalOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#087f83] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#096d72]">
             <Plus size={17} /> {t("addGame")}
           </button>
-        }
+        </div>}
       />
 
       {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
+      {actionNotice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{actionNotice}</p>}
       {loadError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{loadError}</p>}
+
+      <div className="flex items-start gap-3 rounded-2xl border border-[#efdca9] bg-[#fff8e5] px-4 py-3 text-xs leading-5 text-[#6f5d30]"><ExternalLink size={16} className="mt-0.5 shrink-0" /><p className="m-0">{t("externalLinkNotice")}</p></div>
 
       <section className="overflow-hidden rounded-2xl border border-[#e8e5ef] bg-white shadow-sm">
         <div className="flex items-center gap-3 border-b border-[#f0edf4] px-5 py-4">
@@ -167,8 +209,10 @@ export function AdminGamesPage() {
                     <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{item.status === "PUBLISHED" ? t("published") : t("draft")}</span></td>
                     <td className="px-5 py-4"><div className="flex justify-end gap-2">
                       {item.status === "PUBLISHED" && <button type="button" disabled={busyId === item.id} title={t(item.isFeatured ? "unfeatureGame" : "featureGame")} aria-label={t(item.isFeatured ? "unfeatureGame" : "featureGame")} aria-pressed={!!item.isFeatured} onClick={() => void setFeatured(item)} className={`grid size-9 place-items-center rounded-lg border disabled:opacity-50 ${item.isFeatured ? "border-amber-200 bg-amber-50 text-amber-700" : "border-[#e9e5ef] text-[#8b8396] hover:bg-[#f7f4ff]"}`}><Star size={15} fill={item.isFeatured ? "currentColor" : "none"} /></button>}
-                      {item.data?.entryUrl && <a href={item.data.entryUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#e9e5ef] px-3 py-2 text-xs font-semibold text-[#6654a6] hover:bg-[#f7f4ff]"><ExternalLink size={13} />{t("preview")}</a>}
-                      {item.status !== "PUBLISHED" && item.data?.entryUrl && <button type="button" disabled={busyId === item.id} onClick={() => void publish(item)} className="rounded-lg bg-[#6654a6] px-3 py-2 text-xs font-semibold text-white hover:bg-[#584792] disabled:opacity-50">{busyId === item.id ? t("publishing") : t("publish")}</button>}
+                      {item.data?.entryUrl && <a href={item.data.entryUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#e9e5ef] px-3 py-2 text-xs font-semibold text-[#087f83] hover:bg-[#f2faf7]"><ExternalLink size={13} />{item.data.accessType === "EXTERNAL_LINK" ? t("checkLink") : t("preview")}</a>}
+                      {item.data?.accessType === "EXTERNAL_LINK" && !item.data?.linkChecked && <button type="button" disabled={busyId === item.id} onClick={() => void markExternalReviewed(item)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 disabled:opacity-50">{busyId === item.id ? <LoaderCircle size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}{t("markLinkChecked")}</button>}
+                      {item.status !== "PUBLISHED" && item.data?.entryUrl && (item.data.accessType !== "EXTERNAL_LINK" || item.data.linkChecked) && <button type="button" disabled={busyId === item.id} onClick={() => void publish(item)} className="rounded-lg bg-[#087f83] px-3 py-2 text-xs font-semibold text-white hover:bg-[#096d72] disabled:opacity-50">{busyId === item.id ? t("publishing") : t("publish")}</button>}
+                      {item.status === "PUBLISHED" && item.data?.accessType === "EXTERNAL_LINK" && <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-700"><CheckCircle2 size={13} />{t("linkChecked")}</span>}
                       <button type="button" disabled={busyId === item.id} aria-label={t("delete")} onClick={() => void remove(item)} className="grid size-9 place-items-center rounded-lg border border-rose-100 text-rose-600 hover:bg-rose-50 disabled:opacity-50">{busyId === item.id ? <LoaderCircle size={16} className="animate-spin" /> : <Trash2 size={16} />}</button>
                     </div></td>
                   </tr>;

@@ -26,12 +26,20 @@ function toPublicItem(item, language = "en") {
         grade: data?.grade || "All grades",
         durationMinutes: data?.durationMinutes || null,
         entryUrl: data?.entryUrl || null,
+        accessType: data?.accessType || "ZIP_GAME",
+        provider: data?.provider || null,
+        language: data?.language || "en",
+        minGrade: data?.minGrade || null,
+        maxGrade: data?.maxGrade || null,
       },
     } : {}),
     ...(item.type === "SUBJECT" ? {
       subject: { grade: data?.grade || "All grades" },
     } : {}),
-    translation: translations[0] ?? null,
+    translation: translations.find((entry) => entry.language?.toLowerCase() === language)
+      || translations.find((entry) => entry.language === "EN")
+      || translations[0]
+      || null,
   };
 }
 
@@ -42,7 +50,9 @@ router.get("/", async (req, res) => {
     status: "PUBLISHED",
     ...(query.type ? { type: query.type } : {}),
     ...(query.parentId ? { parentId: query.parentId } : {}),
-    translations: { some: { language } },
+    ...(query.type === "GAME"
+      ? { translations: { some: {} } }
+      : { translations: { some: { language } } }),
   };
 
   const [items, total] = await prisma.$transaction([
@@ -59,7 +69,7 @@ router.get("/", async (req, res) => {
         data: true,
         createdAt: true,
         updatedAt: true,
-        translations: { where: { language } },
+        translations: { where: query.type === "GAME" ? { language: { in: [language, "EN"] } } : { language } },
       },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       skip: (query.page - 1) * query.limit,
@@ -77,7 +87,10 @@ router.get("/:slug", async (req, res) => {
     where: {
       slug: req.params.slug,
       status: "PUBLISHED",
-      translations: { some: { language: languageMap[languageValue] } },
+      OR: [
+        { type: { not: "GAME" }, translations: { some: { language: languageMap[languageValue] } } },
+        { type: "GAME", translations: { some: { language: { in: [languageMap[languageValue], "EN"] } } } },
+      ],
     },
     select: {
       id: true,
@@ -90,7 +103,7 @@ router.get("/:slug", async (req, res) => {
       data: true,
       createdAt: true,
       updatedAt: true,
-      translations: { where: { language: languageMap[languageValue] } },
+      translations: { where: { language: { in: [languageMap[languageValue], "EN"] } } },
       parent: { select: { id: true, slug: true, type: true } },
       children: {
         where: { status: "PUBLISHED", translations: { some: { language: languageMap[languageValue] } } },
@@ -100,7 +113,7 @@ router.get("/:slug", async (req, res) => {
           slug: true,
           sortOrder: true,
           data: true,
-          translations: { where: { language: languageMap[languageValue] } },
+          translations: { where: { language: { in: [languageMap[languageValue], "EN"] } } },
         },
         orderBy: { sortOrder: "asc" },
       },

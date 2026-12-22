@@ -20,7 +20,12 @@ function gradeOf(item) {
 
 function matchesGrade(item, grade) {
   const itemGrade = gradeOf(item);
-  return !grade || grade === "All grades" || itemGrade === "All grades" || itemGrade === grade;
+  if (!grade || grade === "All grades" || itemGrade === "All grades" || itemGrade === grade) return true;
+  const selectedGrade = Number(grade.match(/\d+/)?.[0]);
+  const minGrade = Number(item.game?.minGrade);
+  const maxGrade = Number(item.game?.maxGrade);
+  if (selectedGrade && minGrade && maxGrade) return selectedGrade >= minGrade && selectedGrade <= maxGrade;
+  return false;
 }
 
 function LoadingState({ language }) {
@@ -75,7 +80,8 @@ function GameCard({ item, language }) {
     <div className="game-library-art">{image?<img src={image} alt="" loading="lazy"/>:<div className={"game-library-art-fallback "+gameTone(item)}><Icon size={58} strokeWidth={1.45}/></div>}
       </div>
     <div className="game-library-card-body"><h3 title={titleOf(item)}>{titleOf(item)}</h3>
-      <span className="game-library-play">{gameText(language,"playNow")}<ArrowRight size={15}/></span></div>
+      {item.game?.accessType === "EXTERNAL_LINK" && <span className="game-library-external-label">{gameText(language, "externalEnglish")}</span>}
+      <span className="game-library-play">{item.game?.accessType === "EXTERNAL_LINK" ? gameText(language, "openExternalGame") : gameText(language,"playNow")}<ArrowRight size={15}/></span></div>
   </Link>;
 }
 function GameShelf({ title, items, language }) {
@@ -120,7 +126,10 @@ export function StudentDashboard() {
   const today = new Intl.DateTimeFormat(locale, { dateStyle: "full" }).format(new Date());
   const { items: allGames, loading: gamesLoading } = usePublicContent("GAME", language, 100);
   const { items: allSubjects, loading: subjectsLoading } = usePublicContent("SUBJECT", language, 100);
-  const games = useMemo(() => allGames.filter((item) => item.game?.entryUrl && matchesGrade(item, grade)).slice(0, 4), [allGames, grade]);
+  const games = useMemo(() => allGames
+    .filter((item) => item.game?.entryUrl && matchesGrade(item, grade))
+    .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.sortOrder - b.sortOrder || new Date(a.createdAt) - new Date(b.createdAt))
+    .slice(0, 8), [allGames, grade]);
   const subjects = useMemo(() => allSubjects.filter((item) => matchesGrade(item, grade)).slice(0, 6), [allSubjects, grade]);
 
   return <div className="student-dashboard-page">
@@ -235,6 +244,21 @@ export function StudentGame() {
   const { item, loading } = usePublicContentItem(gameSlug, language);
   if (loading) return <div className="mx-auto max-w-6xl px-4 py-8 sm:px-7"><LoadingState language={language} /></div>;
   if (!item || item.type !== "GAME" || !item.game?.entryUrl) return <Navigate to="/student/games" replace />;
+  if (item.game.accessType === "EXTERNAL_LINK") return <div className="mx-auto max-w-4xl space-y-4 px-4 py-5 sm:px-7 sm:py-7">
+    <Link to="/student/games" className="inline-flex items-center gap-2 text-sm font-semibold text-[#087f83]"><ArrowLeft size={16} />{gameText(language, "viewAllGames")}</Link>
+    <section className="overflow-hidden rounded-2xl border border-[#d9eeeb] bg-white shadow-sm">
+      <div className="grid justify-items-center px-6 py-9 text-center sm:px-10 sm:py-12">
+        <span className="grid size-16 place-items-center rounded-2xl bg-[#eaf6f2] text-[#087f83]"><Globe2 size={30} /></span>
+        <span className="mt-4 rounded-full bg-[#fff4d7] px-3 py-1 text-[10px] font-bold text-[#8c6816]">{gameText(language, "externalEnglish")}</span>
+        <h1 className="mb-0 mt-3 text-2xl font-extrabold text-[#294447]">{titleOf(item)}</h1>
+        {(item.game.subject || item.game.category) && <p className="mb-0 mt-2 text-sm font-semibold text-[#647879]">{item.game.subject || item.game.category} · {gradeOf(item)}</p>}
+        {summaryOf(item) && <p className="mb-0 mt-4 max-w-xl text-sm text-[#718283]">{summaryOf(item)}</p>}
+        <div className="mt-6 max-w-xl rounded-xl border border-[#efdca9] bg-[#fff8e5] px-4 py-3 text-start text-xs leading-5 text-[#6f5d30]">{gameText(language, "externalResourceNotice")}</div>
+        <a href={item.game.entryUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#087f83] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#096d72]">{gameText(language, "openExternalGame")}<ArrowRight size={16} /></a>
+        <span className="mt-3 text-[10px] text-[#8b9999]">{new URL(item.game.entryUrl).hostname}</span>
+      </div>
+    </section>
+  </div>;
   return <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-7 sm:py-7">
     <Link to="/student/games" className="inline-flex items-center gap-2 text-sm font-semibold text-[#514483]"><ArrowLeft size={16} />{gameText(language, "viewAllGames")}</Link>
     <section className="overflow-hidden rounded-xl border border-[#e6e3dc] bg-white">

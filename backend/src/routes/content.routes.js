@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { optionalAuth, requireRole } from "../middleware/auth.js";
+import { starterGames } from "../data/starter-games.js";
 
 const router = Router();
 const contentTypeSchema = z.enum(["PAGE", "SITE_SECTION", "SUBJECT", "CHAPTER", "LESSON", "QUIZ", "GAME"]);
@@ -65,6 +66,16 @@ function validatePublishedGame(type, status, data, translations = []) {
   if (type !== "GAME" || status !== "PUBLISHED") return;
   let url;
   try { url = new URL(data?.entryUrl); } catch { url = null; }
+  if (data?.accessType === "EXTERNAL_LINK") {
+    if (!url || url.protocol !== "https:" || url.username || url.password || !data?.linkChecked) {
+      throw new HttpError(422, "Open and check the external game link before publishing it.", "EXTERNAL_GAME_REVIEW_REQUIRED");
+    }
+    const english = translations.find((translation) => translation.language.toLowerCase() === "en");
+    if (!english?.title?.trim() || !english?.summary?.trim() || !data?.subject?.trim()) {
+      throw new HttpError(422, "Add an English title, description, and subject before publishing this external game.", "EXTERNAL_GAME_DETAILS_REQUIRED");
+    }
+    return;
+  }
   const isVercelPublicBlob = url && (url.hostname === "public.blob.vercel-storage.com" || url.hostname.endsWith(".public.blob.vercel-storage.com"));
   if (!url || url.protocol !== "https:" || !isVercelPublicBlob) {
     throw new HttpError(422, "Upload a playable ZIP game before publishing it.", "GAME_UPLOAD_REQUIRED");
@@ -138,11 +149,56 @@ router.get("/", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) =
   res.json({ items, page: query.page, limit: query.limit, total });
 });
 
+router.post("/starter-games", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) => {
+  const existing = await prisma.contentItem.findMany({
+    where: { slug: { in: starterGames.map((game) => game.slug) } },
+    select: { slug: true },
+  });
+  const existingSlugs = new Set(existing.map((item) => item.slug));
+  const pending = starterGames.filter((game) => !existingSlugs.has(game.slug));
+  const created = await prisma.$transaction(async (tx) => {
+    const rows = [];
+    for (const [index, game] of pending.entries()) {
+      const item = await tx.contentItem.create({
+        data: {
+          type: "GAME",
+          slug: game.slug,
+          status: "DRAFT",
+          sortOrder: index + 1,
+          createdById: req.auth.user.id,
+          updatedById: req.auth.user.id,
+          data: {
+            accessType: "EXTERNAL_LINK",
+            provider: game.title,
+            entryUrl: game.url,
+            language: "en",
+            grade: game.grade,
+            minGrade: game.minGrade,
+            maxGrade: game.maxGrade,
+            subject: game.subject,
+            subjectTranslations: { en: game.subject },
+            linkChecked: false,
+          },
+          translations: {
+            create: [{ language: "EN", title: game.title, summary: game.description }],
+          },
+        },
+        include: { translations: true },
+      });
+      await writeAudit(tx, req, "CREATE", item.id, { type: "GAME", slug: item.slug, source: "STARTER_EXTERNAL_LINK" });
+      rows.push(item);
+    }
+    return rows;
+  });
+  res.status(201).json({ created: created.length, skipped: existingSlugs.size, items: created });
+});
+
 router.post("/", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) => {
   const values = createContentSchema.parse(req.body);
   const { translations, ...content } = values;
 
-  if (content.status === "PUBLISHED" && translations.length !== 3) {
+  const requiredTranslationCount = content.type === "GAME" && content.data?.accessType === "EXTERNAL_LINK" ? 1 : 3;
+  if (content.status === "PUBLISHED" && translations.length !== requiredTranslationCount) {
     throw new HttpError(422, "Add English, Dari, and Pashto translations before publishing.", "TRANSLATIONS_REQUIRED");
   }
   validatePublishedGame(content.type, content.status || "DRAFT", content.data, translations);
@@ -200,7 +256,8 @@ router.patch("/:id", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, r
 
     if (updated.status === "PUBLISHED") {
       const present = new Set(updated.translations.map((entry) => entry.language));
-      if (!["EN", "FA", "PS"].every((language) => present.has(language))) {
+      const requiredLanguages = updated.type === "GAME" && updated.data?.accessType === "EXTERNAL_LINK" ? ["EN"] : ["EN", "FA", "PS"];
+      if (!requiredLanguages.every((language) => present.has(language))) {
         throw new HttpError(422, "Add English, Dari, and Pashto translations before publishing.", "TRANSLATIONS_REQUIRED");
       }
     }

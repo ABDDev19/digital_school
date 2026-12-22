@@ -1909,6 +1909,7 @@ html[dir="rtl"] h4 { font-family: "Vazirmatn", "DM Sans", sans-serif; }
 .student-shell .game-library-art img { transition: transform .35s ease; }
 .student-shell .game-library-card:hover .game-library-art img { transform: scale(1.04); }
 .student-shell .game-library-card-body { min-height: 76px; padding: 12px; }
+.student-shell .game-library-external-label { width: max-content; padding: 4px 7px; border-radius: 999px; background: #fff5da; color: #8c6816; font-size: 9px; font-weight: 800; }
 .student-shell .game-library-card-body h3 { color: #263b3d; font-size: 14px; }
 .student-shell .game-library-play {
   min-height: 34px;
