@@ -103,10 +103,9 @@ const studentNav = [
 export function StudentLayout() {
   const { user, signOut, t, toast } = useApp();
   const location = useLocation();
-  const isBookLibrary = location.pathname.startsWith("/student/books");
   const [open, setOpen] = useState(false);
   return (
-    <div className={"app-shell student-shell " + (isBookLibrary ? "book-library-view" : "")}>
+    <div className="app-shell student-shell">
       <aside className={`app-sidebar ${open ? "sidebar-open" : ""}`}>
         <div className="sidebar-top">
           <Brand compact />
@@ -167,26 +166,6 @@ export function StudentLayout() {
             <b><LocalizedText>
               Small steps make big things happen </LocalizedText><Sparkles size={15} />
             </b>
-          </div>
-          <div className="topbar-actions">
-            <LanguagePicker small />
-            <Link
-              to="/student/settings?section=notifications"
-              className="icon-button"
-              aria-label="Notifications">
-              <Bell size={19} />
-              <i />
-            </Link>
-            <Link to="/student/profile" className="user-chip">
-              <span className="user-avatar">
-                <LocalizedText>{(user?.name || "M").slice(0, 1)}</LocalizedText>
-              </span>
-              <span>
-                <b><LocalizedText>{user?.name || "Mina Rahimi"}</LocalizedText></b>
-                <small><LocalizedText>{user?.grade || "Grade 5"}</LocalizedText><LocalizedText> learner</LocalizedText></small>
-              </span>
-              <ChevronDown size={14} />
-            </Link>
           </div>
         </header>
         <main className="student-content">
