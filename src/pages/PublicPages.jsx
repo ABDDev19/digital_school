@@ -64,6 +64,8 @@ import { demoStudents, games, quizQuestions, subjects } from "../data.js";
 import QuizFlow from "../QuizFlow.jsx";
 
 import { useApp } from "../context/AppContext.jsx";
+import { usePublicContentItem } from "../lib/usePublicContent.js";
+import { useCmsMeta } from "../lib/useCmsMeta.js";
 import Button from "../components/Button.jsx";
 import Brand from "../components/Brand.jsx";
 import MascotIllustration from "../components/MascotIllustration.jsx";
@@ -140,7 +142,12 @@ function HeroArtwork() {
 }
 
 export function LandingPage() {
-  const { t } = useApp();
+  const { t, language } = useApp();
+  const { item: homePage } = usePublicContentItem("home", language);
+  const homeTranslation = homePage?.translation;
+  useCmsMeta(homeTranslation);
+  const heroTitle = homeTranslation?.title?.trim();
+  const heroDescription = homeTranslation?.summary?.trim() || homeTranslation?.body?.text?.trim();
   return (
     <>
       <section className="hero-section">
@@ -151,17 +158,14 @@ export function LandingPage() {
               <LocalizedText> A school for curious minds</LocalizedText>
             </span>
             <h1>
-              <LocalizedText>Little questions.</LocalizedText>
-              <br />
-              <span className="gradient-text">
-                <LocalizedText>Huge horizons.</LocalizedText>
-              </span>
+              {heroTitle ? <span className="gradient-text">{heroTitle}</span> : <>
+                <LocalizedText>Little questions.</LocalizedText>
+                <br />
+                <span className="gradient-text"><LocalizedText>Huge horizons.</LocalizedText></span>
+              </>}
             </h1>
-            <p>
-              <LocalizedText>
-                A pocket-sized school for curious minds in Grades 1–12. Pick a
-                topic, try a lesson, and earn a little win.
-              </LocalizedText>
+            <p className={heroDescription ? "cms-page-copy" : undefined}>
+              {heroDescription || <LocalizedText>A pocket-sized school for curious minds in Grades 1–12. Pick a topic, try a lesson, and earn a little win.</LocalizedText>}
             </p>
             <div className="hero-cta">
               <Button to="/register" size="large" icon={ArrowRight}>
@@ -788,6 +792,11 @@ export function InfoPage({ kind }) {
       link: "/register",
     },
   }[kind];
+  const { language } = useApp();
+  const { item: cmsPage } = usePublicContentItem(kind, language);
+  useCmsMeta(cmsPage?.translation);
+  const pageTitle = cmsPage?.translation?.title?.trim();
+  const pageBody = cmsPage?.translation?.body?.text?.trim() || cmsPage?.translation?.summary?.trim();
   return (
     <section className="inner-page">
       <div className="container">
@@ -798,19 +807,13 @@ export function InfoPage({ kind }) {
           <span className="eyebrow">
             <LocalizedText>{config.kicker}</LocalizedText>
           </span>
-          <h1>
-            <LocalizedText>
-              {config.title.split(" ").slice(0, -2).join(" ")}
-            </LocalizedText>
+          <h1>{pageTitle ? <span className="gradient-text">{pageTitle}</span> : <>
+            <LocalizedText>{config.title.split(" ").slice(0, -2).join(" ")}</LocalizedText>
             <LocalizedText> </LocalizedText>
-            <span className="gradient-text">
-              <LocalizedText>
-                {config.title.split(" ").slice(-2).join(" ")}
-              </LocalizedText>
-            </span>
-          </h1>
+            <span className="gradient-text"><LocalizedText>{config.title.split(" ").slice(-2).join(" ")}</LocalizedText></span>
+          </>}</h1>
           <p>
-            <LocalizedText>{config.body}</LocalizedText>
+            {pageBody || <LocalizedText>{config.body}</LocalizedText>}
           </p>
           <Button to={config.link} icon={ArrowRight}>
             <LocalizedText>{config.action}</LocalizedText>

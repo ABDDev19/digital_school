@@ -46,6 +46,8 @@ const AdminMedia = adminPage("AdminMedia");
 const AdminReports = adminPage("AdminReports");
 const AdminSettings = adminPage("AdminSettings");
 const AdminBooksPage = lazyNamed(() => import("./pages/AdminBooksPage.jsx"), "AdminBooksPage");
+const AdminWebsiteContentPage = lazyNamed(() => import("./pages/AdminWebsiteContentPage.jsx"), "AdminWebsiteContentPage");
+const CmsPublicPage = lazyNamed(() => import("./pages/CmsPublicPage.jsx"), "CmsPublicPage");
 const NotFound = lazyNamed(() => import("./pages/NotFound.jsx"), "NotFound");
 
 function RouteLoading() {
@@ -66,6 +68,7 @@ function App() {
             path="/how-it-works"
             element={<InfoPage kind="how-it-works" />}
           />
+          <Route path="/page/:slug" element={<CmsPublicPage />} />
           <Route path="/subjects" element={<SubjectsPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/login" element={<AuthPage />} />
@@ -101,6 +104,7 @@ function App() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<AdminDashboard />} />
+            <Route path="pages" element={<AdminWebsiteContentPage />} />
             <Route
               path="students"
               element={<AdminSectionPage section="students" />}

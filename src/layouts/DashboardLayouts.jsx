@@ -159,6 +159,7 @@ export function StudentLayout() {
 
 const adminNav = [
   ["dashboard", "/admin/dashboard", House],
+  ["website pages", "/admin/pages", Globe2],
   ["students", "/admin/students", Users],
   ["grades", "/admin/grades", GraduationCap],
   ["subjects", "/admin/subjects", BookOpen],
@@ -177,25 +178,25 @@ export function AdminLayout() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   return (
-    <div className="app-shell admin-shell">
+    <div className="app-shell admin-shell admin-drive-shell">
       <aside
         className={`app-sidebar admin-sidebar ${open ? "sidebar-open" : ""}`}>
         <div className="sidebar-top">
-          <Brand compact />
           <button onClick={() => setOpen(false)} className="sidebar-close">
             <X />
           </button>
         </div>
-        <div className="sidebar-caption"><LocalizedText>SCHOOL WORKSPACE</LocalizedText></div>
+        <div className="sidebar-caption"><LocalizedText>Little Academy workspace</LocalizedText></div>
         <nav className="side-nav">
           {adminNav.map(([label, to, Icon]) => (
             <Link
               key={to}
               to={to}
               onClick={() => setOpen(false)}
-              className={location.pathname === to ? "active" : ""}>
+              aria-current={location.pathname === to || location.pathname.startsWith(`${to}/`) ? "page" : undefined}
+              className={location.pathname === to || location.pathname.startsWith(`${to}/`) ? "active" : ""}>
               <Icon size={18} />
-              <span><LocalizedText>{label.charAt(0).toUpperCase() + label.slice(1)}</LocalizedText></span>
+              <span><LocalizedText>{label === "website pages" ? "Website pages" : label.charAt(0).toUpperCase() + label.slice(1)}</LocalizedText></span>
             </Link>
           ))}
         </nav>
@@ -226,6 +227,7 @@ export function AdminLayout() {
             aria-label="Open menu">
             <Menu />
           </button>
+          <div className="admin-drive-brand"><Brand compact /></div>
           <div className="admin-search">
             <Search size={17} />
             <input

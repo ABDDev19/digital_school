@@ -5,6 +5,7 @@ import App from './App.jsx'
 import './index.css'
 import './theme.css'
 import './language-picker.css'
+import './admin-workspace.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
