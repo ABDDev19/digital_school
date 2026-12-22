@@ -50,6 +50,7 @@ export function AppProvider({ children }) {
             language: preferred,
           };
           setUser(profile);
+          setLanguageState(preferred);
           localStorage.setItem("ds-demo-user", JSON.stringify(profile));
         } else if (localStorage.getItem("ds-demo-user")) {
           try {
@@ -69,6 +70,8 @@ export function AppProvider({ children }) {
 
   const signIn = (profile) => {
     setUser(profile);
+    const preferred = profile.preferredLanguage || profile.language;
+    if (preferred && ["en", "fa", "ps"].includes(preferred)) setLanguageState(preferred);
     if (profile.role === "student") localStorage.setItem("ds-demo-user", JSON.stringify(profile));
     else localStorage.removeItem("ds-demo-user");
   };
@@ -77,7 +80,19 @@ export function AppProvider({ children }) {
     setUser(null);
     localStorage.removeItem("ds-demo-user");
   };
-  const setLanguage = (value) => setLanguageState(value);
+  const setLanguage = (value) => {
+    if (!["en", "fa", "ps"].includes(value)) return;
+    setLanguageState(value);
+    if (!user) return;
+    setUser((current) => current ? { ...current, language: value, preferredLanguage: value } : current);
+    void apiRequest("/api/auth/preferences", {
+      method: "PATCH",
+      body: { preferredLanguage: value.toUpperCase() },
+    }).catch(() => {
+      setToast(translations[value]?.languageSaveFailed || translations.en.languageSaveFailed);
+      window.setTimeout(() => setToast(""), 3200);
+    });
+  };
   const addXp = (amount = 25) => {
     setXp((value) => value + amount);
     setStreak((value) => Math.max(value, 6));

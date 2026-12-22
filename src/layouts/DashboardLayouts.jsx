@@ -97,9 +97,7 @@ const studentNav = [
   { label: "subjects", to: "/student/subjects", icon: BookMarked },
   { label: "games", to: "/student/games", icon: Brain },
   { label: "quizzes", to: "/student/quizzes", icon: CheckCircle2 },
-  { label: "progress", to: "/student/progress", icon: BarChart3 },
-  { label: "achievements", to: "/student/achievements", icon: Trophy },
-  { label: "notifications", to: "/student/notifications", icon: Bell },
+  { label: "settings", to: "/student/settings", icon: Settings },
 ];
 
 export function StudentLayout() {
@@ -173,7 +171,7 @@ export function StudentLayout() {
           <div className="topbar-actions">
             <LanguagePicker small />
             <Link
-              to="/student/notifications"
+              to="/student/settings?section=notifications"
               className="icon-button"
               aria-label="Notifications">
               <Bell size={19} />

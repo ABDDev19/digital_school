@@ -35,11 +35,8 @@ const StudentGames = studentContentPage("StudentGames");
 const StudentGame = studentContentPage("StudentGame");
 const StudentQuizzes = studentPage("StudentQuizzes");
 const StudentQuiz = studentPage("StudentQuiz");
-const StudentProgress = studentPage("StudentProgress");
-const StudentAchievements = studentPage("StudentAchievements");
-const StudentNotifications = studentPage("StudentNotifications");
 const StudentProfile = studentPage("StudentProfile");
-const StudentSettings = studentPage("StudentSettings");
+const StudentSettings = lazy(() => import("./pages/StudentSettingsPage.jsx"));
 const AdminDashboard = adminPage("AdminDashboard");
 const AdminSectionPage = adminPage("AdminSectionPage");
 const AdminCurriculumPage = lazyNamed(() => import("./pages/AdminCurriculumPage.jsx"), "AdminCurriculumPage");
@@ -93,9 +90,9 @@ function App() {
             <Route path="games/:gameSlug" element={<StudentGame />} />
             <Route path="quizzes" element={<StudentQuizzes />} />
             <Route path="quizzes/:quizSlug" element={<StudentQuiz />} />
-            <Route path="progress" element={<StudentProgress />} />
-            <Route path="achievements" element={<StudentAchievements />} />
-            <Route path="notifications" element={<StudentNotifications />} />
+            <Route path="progress" element={<Navigate to="/student/settings?section=progress" replace />} />
+            <Route path="achievements" element={<Navigate to="/student/settings?section=achievements" replace />} />
+            <Route path="notifications" element={<Navigate to="/student/settings?section=notifications" replace />} />
             <Route path="profile" element={<StudentProfile />} />
             <Route path="settings" element={<StudentSettings />} />
           </Route>

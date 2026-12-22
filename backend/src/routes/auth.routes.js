@@ -5,6 +5,7 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/errors.js";
+import { authPreferencesSchema } from "../lib/userPreferences.js";
 import {
   cookieOptions,
   hashSessionToken,
@@ -52,6 +53,19 @@ router.post("/login", loginLimiter, async (req, res, next) => {
     res.cookie(sessionCookieName, rawToken, {
       ...cookieOptions(),
       expires: expiresAt,
+    });
+    res.json({ user: publicUser(user) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/preferences", optionalAuth, requireAuth, async (req, res, next) => {
+  try {
+    const { preferredLanguage } = authPreferencesSchema.parse(req.body);
+    const user = await prisma.user.update({
+      where: { id: req.auth.user.id },
+      data: { preferredLanguage },
     });
     res.json({ user: publicUser(user) });
   } catch (error) {
