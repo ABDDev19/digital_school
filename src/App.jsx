@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { LoaderCircle } from "lucide-react";
+import AcademyLoader from "./components/AcademyLoader.jsx";
 import { AppProvider } from "./context/AppContext.jsx";
 import { PublicLayout } from "./layouts/PublicLayout.jsx";
 import {
@@ -53,7 +53,7 @@ const NotFound = lazyNamed(() => import("./pages/NotFound.jsx"), "NotFound");
 function RouteLoading() {
   const { language } = useApp();
   const label = libraryText(language, "loading");
-  return <div role="status" aria-label={label} className="grid min-h-screen place-items-center text-[#6654a6]"><LoaderCircle className="animate-spin" size={28} /><span className="sr-only">{label}</span></div>;
+  return <AcademyLoader label={label} />;
 }
 
 function App() {

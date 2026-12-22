@@ -1,5 +1,5 @@
 import LocalizedText from "../components/LocalizedText.jsx";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Link,
   Navigate,
@@ -72,6 +72,18 @@ import PageTitle from "../components/PageTitle.jsx";
 import Field from "../components/Field.jsx";
 import Toggle from "../components/Toggle.jsx";
 import AuthLayout from "../layouts/AuthLayout.jsx";
+import { apiRequest } from "../lib/api.js";
+
+function PublicPageViewTracker() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    void apiRequest("/api/analytics/page-view", {
+      method: "POST",
+      body: { path: pathname },
+    }).catch(() => {});
+  }, [pathname]);
+  return null;
+}
 
 function PublicHeader() {
   const { t } = useApp();
@@ -169,15 +181,12 @@ export function PublicLayout() {
     "/reset-password",
     "/admin/login",
   ].includes(pathname);
-  return authRoute ? (
-    <Outlet />
-  ) : (
-    <>
+  return <>
+    <PublicPageViewTracker />
+    {authRoute ? <Outlet /> : <>
       <PublicHeader />
-      <main>
-        <Outlet />
-      </main>
+      <main><Outlet /></main>
       <PublicFooter />
-    </>
-  );
+    </>}
+  </>;
 }

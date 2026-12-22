@@ -17,6 +17,7 @@ import {
   Award,
   BarChart3,
   Bell,
+  CalendarDays,
   BookMarked,
   BookOpen,
   BookOpenCheck,
@@ -28,11 +29,14 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  CircleAlert,
   Clock3,
   Compass,
   Download,
+  Eye,
   FlaskConical,
   Flame,
+  FileText,
   Globe2,
   GraduationCap,
   Heart,
@@ -40,12 +44,14 @@ import {
   Languages,
   Lightbulb,
   LockKeyhole,
+  LoaderCircle,
   LogIn,
   MapPin,
   Menu,
   MessageCircle,
   Monitor,
   MoreHorizontal,
+  RefreshCw,
   PencilLine,
   Play,
   Plus,
@@ -57,6 +63,7 @@ import {
   Target,
   Trophy,
   Users,
+  UserPlus,
   X,
   Zap,
 } from "lucide-react";
@@ -72,186 +79,75 @@ import PageTitle from "../components/PageTitle.jsx";
 import Field from "../components/Field.jsx";
 import Toggle from "../components/Toggle.jsx";
 import AuthLayout from "../layouts/AuthLayout.jsx";
+import { apiRequest } from "../lib/api.js";
+import AcademyLoader from "../components/AcademyLoader.jsx";
 
 export function AdminDashboard() {
-  return (
-    <>
-      <PageTitle
-        eyebrow="WEDNESDAY, 16 DECEMBER 2026"
-        title="Good morning, school admin."
-        description="Here's a sample snapshot of your learning community."
-        actions={
-          <Button to="/admin/lessons" icon={Plus}><LocalizedText>
-            Create lesson
-          </LocalizedText></Button>
-        }
-      />
-      <div className="sample-banner">
-        <Sparkles size={17} />
-        <span><LocalizedText>
-          These figures are sample data for the frontend demo. Connect a backend
-          later to see real school activity.
-        </LocalizedText></span>
-      </div>
-      <div className="admin-stat-grid">
-        {[
-          [Users, "Total students", "1,284", "+12.5%", "blue"],
-          [BookOpen, "Subjects", "9", "Across grades 1–12", "lilac"],
-          [BookMarked, "Lessons", "248", "+18 this month", "mint"],
-          [CheckCircle2, "Quizzes", "36", "Ready to explore", "gold"],
-        ].map(([Icon, label, value, change, color]) => (
-          <article className="admin-stat-card" key={label}>
-            <div>
-              <span className={`admin-stat-icon ${color}`}>
-                <Icon size={19} />
-              </span>
-              <MoreHorizontal size={18} />
-            </div>
-            <small><LocalizedText>{label}</LocalizedText></small>
-            <b><LocalizedText>{value}</LocalizedText></b>
-            <span className="admin-stat-change"><LocalizedText>{change}</LocalizedText></span>
-          </article>
-        ))}
-      </div>
-      <div className="admin-stat-grid secondary-stats">
-        <article className="admin-stat-card">
-          <div>
-            <span className="admin-stat-icon peach">
-              <Brain size={19} />
-            </span>
-            <MoreHorizontal size={18} />
-          </div>
-          <small><LocalizedText>Educational games</LocalizedText></small>
-          <b><LocalizedText>18</LocalizedText></b>
-          <span className="admin-stat-change"><LocalizedText>6 featured this week</LocalizedText></span>
-        </article>
-        <article className="admin-stat-card">
-          <div>
-            <span className="admin-stat-icon sky">
-              <BarChart3 size={19} />
-            </span>
-            <MoreHorizontal size={18} />
-          </div>
-          <small><LocalizedText>Weekly learning time</LocalizedText></small>
-          <b><LocalizedText>
-            3,842 </LocalizedText><i><LocalizedText>hrs</LocalizedText></i>
-          </b>
-          <span className="admin-stat-change"><LocalizedText>+8.2% from last week</LocalizedText></span>
-        </article>
-        <article className="admin-stat-card admin-stat-wide">
-          <div>
-            <span className="admin-stat-icon lavender">
-              <ActivityIcon />
-            </span>
-            <MoreHorizontal size={18} />
-          </div>
-          <small><LocalizedText>Learning activity</LocalizedText></small>
-          <div className="mini-chart">
-            {[28, 48, 36, 68, 51, 82, 59, 73, 42, 91, 63, 76].map(
-              (height, index) => (
-                <i key={index} style={{ height: `${height}%` }} />
-              ),
-            )}
-          </div>
-          <span className="admin-stat-change"><LocalizedText>
-            Student activity · sample data
-          </LocalizedText></span>
-        </article>
-      </div>
-      <div className="admin-dashboard-lower">
-        <section className="admin-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="eyebrow"><LocalizedText>LATEST UPDATES</LocalizedText></span>
-              <h2><LocalizedText>Recent activity</LocalizedText></h2>
-            </div>
-            <Link to="/admin/reports"><LocalizedText>
-              View report </LocalizedText><ArrowRight size={15} />
-            </Link>
-          </div>
-          <div className="activity-feed">
-            {[
-              [
-                "M",
-                "Mina Rahimi",
-                "completed “Understanding Fractions”",
-                "8 min ago",
-                "blue",
-              ],
-              [
-                "O",
-                "Omar Safi",
-                "earned the Curious Explorer badge",
-                "32 min ago",
-                "mint",
-              ],
-              [
-                "L",
-                "Laila Ahmadi",
-                "scored 90% on a Science Quiz",
-                "1 hour ago",
-                "peach",
-              ],
-              [
-                "F",
-                "Farid Noor",
-                "started “Our Planet”",
-                "2 hours ago",
-                "gold",
-              ],
-            ].map(([initial, name, detail, time, color]) => (
-              <div className="activity-feed-row" key={name}>
-                <span className={`feed-avatar ${color}`}><LocalizedText>{initial}</LocalizedText></span>
-                <div>
-                  <b><LocalizedText>{name}</LocalizedText></b>
-                  <small><LocalizedText>{detail}</LocalizedText></small>
-                </div>
-                <span><LocalizedText>{time}</LocalizedText></span>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section className="admin-panel quick-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="eyebrow"><LocalizedText>SHORTCUTS</LocalizedText></span>
-              <h2><LocalizedText>Quick actions</LocalizedText></h2>
-            </div>
-          </div>
-          <Link to="/admin/students" className="quick-action">
-            <span className="mini-icon blue">
-              <Users />
-            </span>
-            <span>
-              <b><LocalizedText>View students</LocalizedText></b>
-              <small><LocalizedText>Find a learner profile</LocalizedText></small>
-            </span>
-            <ArrowRight />
-          </Link>
-          <Link to="/admin/subjects" className="quick-action">
-            <span className="mini-icon peach">
-              <BookOpen />
-            </span>
-            <span>
-              <b><LocalizedText>Manage subjects</LocalizedText></b>
-              <small><LocalizedText>Edit your curriculum</LocalizedText></small>
-            </span>
-            <ArrowRight />
-          </Link>
-          <Link to="/admin/games" className="quick-action">
-            <span className="mini-icon mint">
-              <Brain />
-            </span>
-            <span>
-              <b><LocalizedText>Add a game</LocalizedText></b>
-              <small><LocalizedText>Make learning playful</LocalizedText></small>
-            </span>
-            <ArrowRight />
-          </Link>
-        </section>
-      </div>
-    </>
-  );
+  const { user, language } = useApp();
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const refresh = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setDashboard(await apiRequest("/api/admin/dashboard"));
+    } catch (reason) {
+      setError(reason?.message || "The dashboard could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => { void refresh(); }, []);
+  const number = (value) => new Intl.NumberFormat(language === "fa" ? "fa-AF" : language === "ps" ? "ps-AF" : "en-US").format(value || 0);
+
+  if (loading && !dashboard) return <div className="admin-live-loading"><AcademyLoader label={language === "fa" ? "داشبورد در حال بارشدن است…" : language === "ps" ? "ډشبورډ پورته کېږي…" : "Loading your live dashboard…"} /></div>;
+  if (error && !dashboard) return <section className="admin-live-error"><CircleAlert size={24} /><h1><LocalizedText>Dashboard data is unavailable</LocalizedText></h1><p>{error}</p><button type="button" onClick={() => void refresh()}><RefreshCw size={16} /><LocalizedText>Try again</LocalizedText></button></section>;
+
+  const cards = [
+    { icon: Eye, title: "Website views", value: dashboard.views.last30Days, note: "Page visits in the last 30 days", tone: "teal" },
+    { icon: Users, title: "Students", value: dashboard.students, note: "Active student accounts", tone: "mint" },
+    { icon: UserPlus, title: "New students", value: dashboard.newStudents, note: "Accounts created in the last 30 days", tone: "gold" },
+    { icon: Brain, title: "Published games", value: dashboard.games, note: "Games available to students", tone: "coral" },
+  ];
+  const dailyViews = dashboard.views.daily || [];
+  const peak = Math.max(1, ...dailyViews.map((entry) => entry.views));
+  const dateLabel = (value) => new Intl.DateTimeFormat(language === "fa" ? "fa-AF" : language === "ps" ? "ps-AF" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`));
+
+  return <div className="admin-live-dashboard">
+    <header className="admin-live-heading">
+      <div><span className="admin-live-kicker"><BarChart3 size={15} /><LocalizedText>LIVE SCHOOL OVERVIEW</LocalizedText></span><h1><LocalizedText>Welcome back,</LocalizedText> {user?.name || "Administrator"}</h1><p><LocalizedText>Current activity from your website and student accounts.</LocalizedText></p></div>
+      <div className="admin-live-heading-actions"><button type="button" className="admin-live-refresh" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15} className={loading ? "animate-spin" : ""} /><LocalizedText>Refresh</LocalizedText></button><Button to="/admin/lessons" icon={Plus}><LocalizedText>Create lesson</LocalizedText></Button></div>
+    </header>
+    {error && <div className="admin-live-inline-error"><CircleAlert size={16} />{error}</div>}
+    <section className="admin-live-cards" aria-label="Live statistics">
+      {cards.map(({ icon: Icon, title, value, note, tone }) => <article key={title} className="admin-live-card">
+        <div className="admin-live-card-top"><span className={`admin-live-card-icon ${tone}`}><Icon size={19} /></span><span className="admin-live-indicator"><i /><LocalizedText>Live</LocalizedText></span></div>
+        <small><LocalizedText>{title}</LocalizedText></small>
+        <strong>{number(value)}</strong>
+        <p><LocalizedText>{note}</LocalizedText></p>
+      </article>)}
+    </section>
+    <div className="admin-live-grid">
+      <section className="admin-live-panel admin-live-traffic">
+        <header><div><span className="admin-live-kicker"><CalendarDays size={14} /><LocalizedText>LAST 30 DAYS</LocalizedText></span><h2><LocalizedText>Website page views</LocalizedText></h2><p>{number(dashboard.views.last30Days)} <LocalizedText>views recorded in this period</LocalizedText></p></div><span className="admin-live-total"><Eye size={17} />{number(dashboard.views.allTime)} <LocalizedText>all time</LocalizedText></span></header>
+        {dashboard.views.allTime === 0 ? <div className="admin-live-empty"><Eye size={22} /><p><LocalizedText>Website views will appear here as visitors browse public pages.</LocalizedText></p></div> : <div className="admin-live-chart" role="img" aria-label={language === "fa" ? "بازدید روزانهٔ وب‌سایت در ۳۰ روز گذشته" : language === "ps" ? "په تېرو ۳۰ ورځو کې د وېبپاڼې ورځني لیدنې" : "Daily website page views for the last 30 days"}>
+          {dailyViews.map((entry, index) => <div key={entry.date} className="admin-live-bar-wrap" title={`${dateLabel(entry.date)}: ${number(entry.views)}`}><i className={entry.views ? "has-views" : ""} style={{ height: `${Math.max(entry.views ? 9 : 3, Math.round((entry.views / peak) * 100))}%` }} /><small>{index % 5 === 0 || index === dailyViews.length - 1 ? dateLabel(entry.date) : ""}</small></div>)}
+        </div>}
+        <div className="admin-live-today"><span><i /><LocalizedText>Today</LocalizedText></span><strong>{number(dashboard.views.today)} <LocalizedText>views</LocalizedText></strong></div>
+      </section>
+      <section className="admin-live-panel admin-live-students">
+        <header><div><span className="admin-live-kicker"><UserPlus size={14} /><LocalizedText>RECENT SIGN-UPS</LocalizedText></span><h2><LocalizedText>New students</LocalizedText></h2><p><LocalizedText>Most recent student accounts created.</LocalizedText></p></div><Link to="/admin/students" className="admin-live-view-link"><LocalizedText>Students</LocalizedText><ArrowRight size={15} /></Link></header>
+        {dashboard.recentStudents.length ? <div className="admin-live-student-list">{dashboard.recentStudents.map((student) => <article key={student.id}><span className="admin-live-student-avatar">{student.name.trim().slice(0, 1).toUpperCase()}</span><div><strong>{student.name}</strong><small>{student.grade || (language === "fa" ? "صنف تعیین نشده" : language === "ps" ? "ټولګی نه دی ټاکل شوی" : "No grade assigned")}</small></div><time dateTime={student.createdAt}>{dateLabel(student.createdAt.slice(0, 10))}</time></article>)}</div> : <div className="admin-live-empty"><Users size={22} /><p><LocalizedText>No student accounts have registered yet.</LocalizedText></p></div>}
+      </section>
+    </div>
+    <section className="admin-live-summary" aria-label="Published content">
+      <div><BookOpen size={17} /><span><LocalizedText>Subjects</LocalizedText></span><strong>{number(dashboard.subjects)}</strong></div>
+      <div><BookMarked size={17} /><span><LocalizedText>Lessons</LocalizedText></span><strong>{number(dashboard.lessons)}</strong></div>
+      <div><Globe2 size={17} /><span><LocalizedText>Website pages</LocalizedText></span><strong>{number(dashboard.pages)}</strong></div>
+      <div><FileText size={17} /><span><LocalizedText>Draft content</LocalizedText></span><strong>{number(dashboard.drafts)}</strong></div>
+    </section>
+  </div>;
 }
 
 function ActivityIcon() {

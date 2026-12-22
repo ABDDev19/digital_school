@@ -23,13 +23,56 @@ const mediaSchema = z.object({
 });
 
 router.get("/dashboard", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) => {
-  const [users, drafts, published, media] = await Promise.all([
+  const startToday = new Date();
+  startToday.setUTCHours(0, 0, 0, 0);
+  const startWindow = new Date(startToday);
+  startWindow.setUTCDate(startWindow.getUTCDate() - 29);
+  const [students, newStudents, subjects, lessons, games, pages, drafts, media, viewsToday, viewsLast30Days, viewsTotal, recentStudents, dailyRows] = await Promise.all([
     prisma.user.count({ where: { role: "STUDENT", isActive: true } }),
+    prisma.user.count({ where: { role: "STUDENT", createdAt: { gte: startWindow } } }),
+    prisma.contentItem.count({ where: { type: "SUBJECT", status: "PUBLISHED" } }),
+    prisma.contentItem.count({ where: { type: "LESSON", status: "PUBLISHED" } }),
+    prisma.contentItem.count({ where: { type: "GAME", status: "PUBLISHED" } }),
+    prisma.contentItem.count({ where: { type: "PAGE", status: "PUBLISHED" } }),
     prisma.contentItem.count({ where: { status: "DRAFT" } }),
-    prisma.contentItem.count({ where: { status: "PUBLISHED" } }),
     prisma.mediaAsset.count(),
+    prisma.sitePageView.count({ where: { createdAt: { gte: startToday } } }),
+    prisma.sitePageView.count({ where: { createdAt: { gte: startWindow } } }),
+    prisma.sitePageView.count(),
+    prisma.user.findMany({
+      where: { role: "STUDENT" },
+      select: { id: true, name: true, grade: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    }),
+    prisma.$queryRaw`
+      SELECT to_char("createdAt", 'YYYY-MM-DD') AS "date",
+        COUNT(*)::int AS "views"
+      FROM "SitePageView"
+      WHERE "createdAt" >= ${startWindow}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `,
   ]);
-  res.json({ users, drafts, published, media });
+  const viewByDate = new Map(dailyRows.map((row) => [row.date, Number(row.views)]));
+  const dailyViews = Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(startWindow);
+    date.setUTCDate(date.getUTCDate() + index);
+    const key = date.toISOString().slice(0, 10);
+    return { date: key, views: viewByDate.get(key) || 0 };
+  });
+  res.json({
+    students,
+    newStudents,
+    subjects,
+    lessons,
+    games,
+    pages,
+    drafts,
+    media,
+    views: { today: viewsToday, last30Days: viewsLast30Days, allTime: viewsTotal, daily: dailyViews },
+    recentStudents,
+  });
 });
 
 router.get("/settings", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) => {

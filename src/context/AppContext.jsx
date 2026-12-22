@@ -8,14 +8,7 @@ const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
 export function AppProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem("ds-demo-user") || "null");
-      return stored?.role === "student" ? stored : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [language, setLanguageState] = useState(
     () => localStorage.getItem("ds-language") || "en",
@@ -52,12 +45,9 @@ export function AppProvider({ children }) {
           setUser(profile);
           setLanguageState(preferred);
           localStorage.setItem("ds-demo-user", JSON.stringify(profile));
-        } else if (localStorage.getItem("ds-demo-user")) {
-          try {
-            if (JSON.parse(localStorage.getItem("ds-demo-user") || "null")?.role !== "student") {
-              localStorage.removeItem("ds-demo-user");
-            }
-          } catch { localStorage.removeItem("ds-demo-user"); }
+        } else {
+          setUser(null);
+          localStorage.removeItem("ds-demo-user");
         }
       })
       .catch(() => {})
@@ -72,11 +62,10 @@ export function AppProvider({ children }) {
     setUser(profile);
     const preferred = profile.preferredLanguage || profile.language;
     if (preferred && ["en", "fa", "ps"].includes(preferred)) setLanguageState(preferred);
-    if (profile.role === "student") localStorage.setItem("ds-demo-user", JSON.stringify(profile));
-    else localStorage.removeItem("ds-demo-user");
+    localStorage.removeItem("ds-demo-user");
   };
   const signOut = () => {
-    if (user?.role === "admin") void apiRequest("/api/auth/logout", { method: "POST" }).catch(() => {});
+    if (user) void apiRequest("/api/auth/logout", { method: "POST" }).catch(() => {});
     setUser(null);
     localStorage.removeItem("ds-demo-user");
   };

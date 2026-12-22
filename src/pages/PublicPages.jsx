@@ -148,6 +148,7 @@ export function LandingPage() {
   useCmsMeta(homeTranslation);
   const heroTitle = homeTranslation?.title?.trim();
   const heroDescription = homeTranslation?.summary?.trim() || homeTranslation?.body?.text?.trim();
+  const heroExtra = homeTranslation?.summary?.trim() ? homeTranslation?.body?.text?.trim() : "";
   return (
     <>
       <section className="hero-section">
@@ -167,6 +168,7 @@ export function LandingPage() {
             <p className={heroDescription ? "cms-page-copy" : undefined}>
               {heroDescription || <LocalizedText>A pocket-sized school for curious minds in Grades 1–12. Pick a topic, try a lesson, and earn a little win.</LocalizedText>}
             </p>
+            {heroExtra && <p className="cms-page-copy cms-page-extra">{heroExtra}</p>}
             <div className="hero-cta">
               <Button to="/register" size="large" icon={ArrowRight}>
                 <LocalizedText>{t("start")}</LocalizedText>
@@ -887,6 +889,12 @@ export function InfoPage({ kind }) {
 }
 
 export function SubjectsPage() {
+  const { language } = useApp();
+  const { item: cmsPage } = usePublicContentItem("subjects", language);
+  const translation = cmsPage?.translation;
+  useCmsMeta(translation);
+  const pageTitle = translation?.title?.trim();
+  const pageIntro = translation?.summary?.trim() || translation?.body?.text?.trim();
   const [grade, setGrade] = useState("All grades");
   const list =
     grade === "All grades"
@@ -899,18 +907,14 @@ export function SubjectsPage() {
           <span className="eyebrow">
             <LocalizedText>Follow what interests you</LocalizedText>
           </span>
-          <h1>
-            <LocalizedText>Find a subject</LocalizedText>
-            <br />
-            <span className="gradient-text">
-              <LocalizedText>you love.</LocalizedText>
-            </span>
-          </h1>
+          <h1>{pageTitle ? <span className="gradient-text">{pageTitle}</span> : <>
+            <LocalizedText>Find a subject</LocalizedText><br /><span className="gradient-text"><LocalizedText>you love.</LocalizedText></span>
+          </>}</h1>
           <p>
-            <LocalizedText>
+            {pageIntro || <LocalizedText>
               From number puzzles to stories and science, there's a new idea
               waiting for you.
-            </LocalizedText>
+            </LocalizedText>}
           </p>
         </div>
         <div className="filter-pills">
@@ -961,6 +965,12 @@ export function SubjectsPage() {
 }
 
 export function ContactPage() {
+  const { language } = useApp();
+  const { item: cmsPage } = usePublicContentItem("contact", language);
+  const translation = cmsPage?.translation;
+  useCmsMeta(translation);
+  const pageTitle = translation?.title?.trim();
+  const pageIntro = translation?.summary?.trim() || translation?.body?.text?.trim();
   const [sent, setSent] = useState(false);
   const submit = (event) => {
     event.preventDefault();
@@ -973,18 +983,14 @@ export function ContactPage() {
           <span className="eyebrow">
             <LocalizedText>We'd love to hear from you</LocalizedText>
           </span>
-          <h1>
-            <LocalizedText>Let's talk</LocalizedText>
-            <br />
-            <span className="gradient-text">
-              <LocalizedText>learning.</LocalizedText>
-            </span>
-          </h1>
+          <h1>{pageTitle ? <span className="gradient-text">{pageTitle}</span> : <>
+            <LocalizedText>Let's talk</LocalizedText><br /><span className="gradient-text"><LocalizedText>learning.</LocalizedText></span>
+          </>}</h1>
           <p>
-            <LocalizedText>
+            {pageIntro || <LocalizedText>
               Questions, ideas, or just a hello? Send us a note and we'll be
               happy to help.
-            </LocalizedText>
+            </LocalizedText>}
           </p>
           <div className="contact-note">
             <MessageCircle />

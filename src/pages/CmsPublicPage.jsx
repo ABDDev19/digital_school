@@ -1,9 +1,10 @@
-import { ArrowLeft, FileText, LoaderCircle } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext.jsx";
 import { usePublicContentItem } from "../lib/usePublicContent.js";
 import { websiteContentText } from "../lib/websiteContentCopy.js";
 import { useCmsMeta } from "../lib/useCmsMeta.js";
+import AcademyLoader from "../components/AcademyLoader.jsx";
 
 export function CmsPublicPage() {
   const { slug = "" } = useParams();
@@ -14,7 +15,7 @@ export function CmsPublicPage() {
   useCmsMeta(translation);
   const body = typeof translation?.body?.text === "string" ? translation.body.text : "";
 
-  if (loading) return <main className="public-cms-state" role="status"><LoaderCircle className="animate-spin" size={24} />{t("loading")}</main>;
+  if (loading) return <main className="public-cms-state"><AcademyLoader label={t("loading")} /></main>;
   if (!item || item.type !== "PAGE") return <main className="public-cms-state"><span><FileText size={22} /></span><h1>{t("pageNotFound")}</h1><Link to="/" className="public-cms-back"><ArrowLeft size={16} />{language === "fa" ? "بازگشت به خانه" : language === "ps" ? "کور ته ستنېدل" : "Back to home"}</Link></main>;
 
   return <main className="public-cms-page">

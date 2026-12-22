@@ -23,13 +23,53 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: { code: "TOO_MANY_ATTEMPTS", message: "Too many sign-in attempts. Please try again later." } },
 });
+const registerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: "TOO_MANY_ATTEMPTS", message: "Too many accounts were created from this connection. Please try again later." } },
+});
 const loginSchema = z.object({
-  email: z.string().trim().email().max(254),
+  email: z.string().trim().email().toLowerCase().max(254),
   password: z.string().min(1).max(200),
 });
+const registerSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  email: z.string().trim().email().toLowerCase().max(254),
+  password: z.string().min(8).max(200),
+  grade: z.enum(Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)),
+  preferredLanguage: z.enum(["EN", "FA", "PS"]).default("EN"),
+});
+
+async function startSession(user, res) {
+  const rawToken = randomBytes(32).toString("base64url");
+  const ttlDays = Math.min(Math.max(Number(process.env.SESSION_TTL_DAYS) || 7, 1), 30);
+  const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
+  await prisma.session.create({
+    data: { tokenHash: hashSessionToken(rawToken), userId: user.id, expiresAt },
+  });
+  res.cookie(sessionCookieName, rawToken, { ...cookieOptions(), expires: expiresAt });
+}
 
 router.get("/me", optionalAuth, (req, res) => {
   res.json({ user: req.auth?.user ? publicUser(req.auth.user) : null });
+});
+
+router.post("/register", registerLimiter, async (req, res) => {
+  const values = registerSchema.parse(req.body);
+  const user = await prisma.user.create({
+    data: {
+      name: values.name,
+      email: values.email,
+      passwordHash: await bcrypt.hash(values.password, 12),
+      grade: values.grade,
+      preferredLanguage: values.preferredLanguage,
+      role: "STUDENT",
+    },
+  });
+  await startSession(user, res);
+  res.status(201).json({ user: publicUser(user) });
 });
 
 router.post("/login", loginLimiter, async (req, res, next) => {
@@ -42,18 +82,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       throw new HttpError(401, "Email or password is incorrect.", "INVALID_CREDENTIALS");
     }
 
-    const rawToken = randomBytes(32).toString("base64url");
-    const ttlDays = Math.min(Math.max(Number(process.env.SESSION_TTL_DAYS) || 7, 1), 30);
-    const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
-
-    await prisma.session.create({
-      data: { tokenHash: hashSessionToken(rawToken), userId: user.id, expiresAt },
-    });
-
-    res.cookie(sessionCookieName, rawToken, {
-      ...cookieOptions(),
-      expires: expiresAt,
-    });
+    await startSession(user, res);
     res.json({ user: publicUser(user) });
   } catch (error) {
     next(error);

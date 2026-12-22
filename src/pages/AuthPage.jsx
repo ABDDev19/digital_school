@@ -118,8 +118,8 @@ export function AuthPage({ role = "student", mode = "login" }) {
       return;
     }
     if (mode === "register") {
-      if (form.password.length < 6) {
-        setError("Choose a password with at least 6 characters.");
+      if (form.password.length < 8) {
+        setError("Choose a password with at least 8 characters.");
         return;
       }
       if (form.password !== form.confirm) {
@@ -130,58 +130,53 @@ export function AuthPage({ role = "student", mode = "login" }) {
         setError("Choose a grade to personalize your learning space.");
         return;
       }
-      setLanguage(form.language);
-      const user = {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        grade: form.grade,
-        language: form.language,
-        role: "student",
-      };
-      signIn(user);
-      navigate("/student/dashboard");
+      setSubmitting(true);
+      try {
+        const { user: serverUser } = await apiRequest("/api/auth/register", {
+          method: "POST",
+          body: {
+            name: form.name.trim(),
+            email: form.email.trim(),
+            password: form.password,
+            grade: form.grade,
+            preferredLanguage: form.language.toUpperCase(),
+          },
+        });
+        const preferred = serverUser.preferredLanguage || form.language;
+        signIn({ ...serverUser, role: serverUser.role.toLowerCase(), language: preferred });
+        setLanguage(preferred);
+        navigate("/student/dashboard");
+      } catch (reason) {
+        setError(reason.message || "Student account creation failed.");
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
     if (!form.email.trim() || form.password.length < 6) {
       setError("Enter your email and a password of at least 6 characters.");
       return;
     }
-    if (isAdmin) {
-      setSubmitting(true);
-      try {
-        const { user: serverUser } = await apiRequest("/api/auth/login", {
-          method: "POST",
-          body: { email: form.email.trim(), password: form.password },
-        });
-        if (serverUser.role !== "ADMIN") {
-          await apiRequest("/api/auth/logout", { method: "POST" });
-          throw new Error("Admin sign-in requires an administrator account.");
-        }
-        const preferred = serverUser.preferredLanguage || "en";
-        signIn({ ...serverUser, role: serverUser.role.toLowerCase(), language: preferred });
-        setLanguage(preferred);
-        navigate("/admin/dashboard");
-      } catch (reason) {
-        setError(reason.message || "Administrator sign-in failed.");
-      } finally {
-        setSubmitting(false);
+    setSubmitting(true);
+    try {
+      const { user: serverUser } = await apiRequest("/api/auth/login", {
+        method: "POST",
+        body: { email: form.email.trim(), password: form.password },
+      });
+      const expectedRole = isAdmin ? "ADMIN" : "STUDENT";
+      if (serverUser.role !== expectedRole) {
+        await apiRequest("/api/auth/logout", { method: "POST" });
+        throw new Error(isAdmin ? "Admin sign-in requires an administrator account." : "Student sign-in requires a student account.");
       }
-      return;
+      const preferred = serverUser.preferredLanguage || "en";
+      signIn({ ...serverUser, role: serverUser.role.toLowerCase(), language: preferred });
+      setLanguage(preferred);
+      navigate(isAdmin ? "/admin/dashboard" : "/student/dashboard");
+    } catch (reason) {
+      setError(reason.message || (isAdmin ? "Administrator sign-in failed." : "Student sign-in failed."));
+    } finally {
+      setSubmitting(false);
     }
-    const user = isAdmin
-      ? { name: "School Admin", email: form.email.trim(), role: "admin" }
-      : {
-          name: form.email
-            .split("@")[0]
-            .replace(/[._-]/g, " ")
-            .replace(/\b\w/g, (letter) => letter.toUpperCase()),
-          email: form.email.trim(),
-          grade: "Grade 5",
-          role: "student",
-          language: "en",
-        };
-    signIn(user);
-    navigate(isAdmin ? "/admin/dashboard" : "/student/dashboard");
   };
 
   const heading =
@@ -263,7 +258,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
                 type="password"
                 placeholder={
                   mode === "register"
-                    ? "At least 6 characters"
+                    ? "At least 8 characters"
                     : "Enter your password"
                 }
                 autoComplete={

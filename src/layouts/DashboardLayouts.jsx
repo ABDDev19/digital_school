@@ -46,6 +46,8 @@ import {
   MessageCircle,
   Monitor,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   PencilLine,
   Play,
   Plus,
@@ -62,6 +64,7 @@ import {
 } from "lucide-react";
 import { demoStudents, games, quizQuestions, subjects } from "../data.js";
 import QuizFlow from "../QuizFlow.jsx";
+import AcademyLoader from "../components/AcademyLoader.jsx";
 
 
 import { useApp } from "../context/AppContext.jsx";
@@ -74,8 +77,8 @@ import Toggle from "../components/Toggle.jsx";
 import AuthLayout from "../layouts/AuthLayout.jsx";
 
 export function RoleGate({ role }) {
-  const { user, authReady } = useApp();
-  if (!authReady) return <div className="grid min-h-screen place-items-center text-sm text-[#766b86]" role="status">Loading your account…</div>;
+  const { user, authReady, language } = useApp();
+  if (!authReady) return <AcademyLoader label={language === "fa" ? "حساب شما بارگذاری می‌شود…" : language === "ps" ? "ستاسو حساب پورته کېږي…" : "Loading your account…"} />;
   if (!user)
     return (
       <Navigate to={role === "admin" ? "/admin/login" : "/login"} replace />
@@ -177,11 +180,20 @@ export function AdminLayout() {
   const { user, signOut } = useApp();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("la-admin-sidebar-collapsed") === "true");
+  const toggleCollapsed = () => setCollapsed((value) => {
+    const next = !value;
+    localStorage.setItem("la-admin-sidebar-collapsed", String(next));
+    return next;
+  });
   return (
-    <div className="app-shell admin-shell admin-drive-shell">
+    <div className={`app-shell admin-shell admin-drive-shell ${collapsed ? "is-collapsed" : ""}`}>
       <aside
         className={`app-sidebar admin-sidebar ${open ? "sidebar-open" : ""}`}>
         <div className="sidebar-top">
+          <button type="button" onClick={toggleCollapsed} className="sidebar-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
           <button onClick={() => setOpen(false)} className="sidebar-close">
             <X />
           </button>
@@ -193,6 +205,8 @@ export function AdminLayout() {
               key={to}
               to={to}
               onClick={() => setOpen(false)}
+              title={label === "website pages" ? "Website pages" : label.charAt(0).toUpperCase() + label.slice(1)}
+              aria-label={label === "website pages" ? "Website pages" : label.charAt(0).toUpperCase() + label.slice(1)}
               aria-current={location.pathname === to || location.pathname.startsWith(`${to}/`) ? "page" : undefined}
               className={location.pathname === to || location.pathname.startsWith(`${to}/`) ? "active" : ""}>
               <Icon size={18} />
@@ -210,13 +224,16 @@ export function AdminLayout() {
             <ChevronDown size={14} />
           </div>
           <button
+            type="button"
             className="side-signout"
+            aria-label="Sign out"
+            title="Sign out"
             onClick={() => {
               signOut();
               window.location.href = "/admin/login";
             }}>
-            <LogIn size={17} /><LocalizedText> Sign out
-          </LocalizedText></button>
+            <LogIn size={17} /><span><LocalizedText>Sign out</LocalizedText></span>
+          </button>
         </div>
       </aside>
       <div className="app-main">

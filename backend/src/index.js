@@ -7,6 +7,7 @@ import { rateLimit } from "express-rate-limit";
 import { prisma } from "./db.js";
 import { errorHandler, notFound } from "./lib/errors.js";
 import adminRouter from "./routes/admin.routes.js";
+import analyticsRouter from "./routes/analytics.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import contentRouter from "./routes/content.routes.js";
 import gamesRouter from "./routes/games.routes.js";
@@ -44,6 +45,7 @@ app.get("/api/health", async (req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/analytics", analyticsRouter);
 app.use("/api", libraryRouter);
 app.use("/api/content", publicRouter);
 app.use("/api/admin/content", contentRouter);

@@ -222,6 +222,15 @@ model Session {
   @@index([expiresAt])
 }
 
+model SitePageView {
+  id        String   @id @default(cuid())
+  path      String   @db.VarChar(512)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([path, createdAt])
+}
+
 model ContentItem {
   id          String        @id @default(cuid())
   type        ContentType

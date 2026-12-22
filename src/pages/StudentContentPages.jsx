@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, BookOpen, Calculator, ChevronRight, FlaskConical, Gamepad2, Globe2, LoaderCircle, Monitor } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Calculator, ChevronRight, FlaskConical, Gamepad2, Globe2, Monitor } from "lucide-react";
 import { useApp } from "../context/AppContext.jsx";
+import AcademyLoader from "../components/AcademyLoader.jsx";
 import { usePublicContent, usePublicContentItem } from "../lib/usePublicContent.js";
 import { gameText } from "../lib/gameCopy.js";
 
@@ -23,7 +24,7 @@ function matchesGrade(item, grade) {
 }
 
 function LoadingState({ language }) {
-  return <div role="status" className="flex items-center gap-2 rounded-xl border border-[#e8e5de] bg-white px-4 py-8 text-sm text-[#746f66]"><LoaderCircle className="animate-spin" size={17} />{gameText(language, "loadingContent")}</div>;
+  return <div className="rounded-2xl border border-[#d9eeeb] bg-white px-4 py-5"><AcademyLoader label={gameText(language, "loadingContent")} variant="inline" /></div>;
 }
 
 function EmptyState({ language, message, to, linkLabel }) {

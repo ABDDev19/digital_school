@@ -26,7 +26,7 @@ function formFromItem(item) {
   return {
     id: item?.id || null,
     slug: item?.slug || "",
-    status: item?.status || "DRAFT",
+    status: statusValues.includes(item?.status) ? item.status : "DRAFT",
     sortOrder: item?.sortOrder || 0,
     translations,
   };
@@ -34,12 +34,12 @@ function formFromItem(item) {
 
 function publicPath(slug) {
   if (slug === "home") return "/";
-  if (slug === "about" || slug === "how-it-works") return `/${slug}`;
+  if (["about", "how-it-works", "subjects", "contact"].includes(slug)) return `/${slug}`;
   return `/page/${slug}`;
 }
 
 function StatusTag({ status, t }) {
-  return <span className={`website-cms-status ${status.toLowerCase()}`}>{t(status.toLowerCase())}</span>;
+  return <span className={`website-cms-status ${status.toLowerCase()}`}>{t(status === "UNEDITED" ? "notCustomized" : status.toLowerCase())}</span>;
 }
 
 export function AdminWebsiteContentPage() {
@@ -76,6 +76,25 @@ export function AdminWebsiteContentPage() {
     return matches && (statusFilter === "ALL" || item.status === statusFilter);
   }), [items, search, statusFilter]);
 
+  const defaultPages = useMemo(() => [
+    ["home", "homePage"],
+    ["about", "aboutPage"],
+    ["how-it-works", "howPage"],
+    ["subjects", "subjectsPage"],
+    ["contact", "contactPage"],
+  ].filter(([slug]) => !items.some((item) => item.slug === slug)).map(([slug, labelKey]) => ({
+    id: `site-page-${slug}`,
+    slug,
+    status: "UNEDITED",
+    isDefaultPage: true,
+    translations: [{ language: "EN", title: websiteContentText("en", labelKey) }],
+  })), [items]);
+  const pageList = [...visibleItems, ...defaultPages.filter((item) => {
+    const term = search.trim().toLowerCase();
+    return (statusFilter === "ALL" || statusFilter === "UNEDITED")
+      && `${item.slug} ${item.translations[0].title}`.toLowerCase().includes(term);
+  })];
+
   const updateField = (name, value) => setForm((current) => ({ ...current, [name]: value }));
   const updateTranslation = (name, value) => setForm((current) => ({
     ...current,
@@ -96,7 +115,7 @@ export function AdminWebsiteContentPage() {
     setError("");
     setNotice("");
     setActiveLanguage("en");
-    setForm(formFromItem(item));
+    setForm(formFromItem(item.isDefaultPage ? { ...item, id: null, status: "DRAFT" } : item));
   };
 
   const save = async (targetStatus) => {
@@ -184,20 +203,21 @@ export function AdminWebsiteContentPage() {
     <div className="website-cms-layout">
       <section className="website-cms-library" aria-label={t("pageList")}>
         <div className="website-cms-list-heading">
-          <div><h2>{t("pageList")}</h2><span>{items.length} {t("pages")}</span></div>
+          <div><h2>{t("pageList")}</h2><span>{items.length + defaultPages.length} {t("pages")}</span></div>
           <label className="website-cms-filter">
             <span className="sr-only">{t("filterStatus")}</span>
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
               <option value="ALL">{t("allStatuses")}</option>
               {statusValues.map((value) => <option key={value} value={value}>{t(value.toLowerCase())}</option>)}
+              <option value="UNEDITED">{t("notCustomized")}</option>
             </select>
           </label>
         </div>
         <label className="website-cms-search"><Search size={16} /><span className="sr-only">{t("searchPages")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("searchPages")} /></label>
-        {loading ? <div className="website-cms-empty"><LoaderCircle className="animate-spin" size={22} />{t("loading")}</div> : visibleItems.length ? <div className="website-cms-page-list">
-          {visibleItems.map((item) => {
+        {loading ? <div className="website-cms-empty"><LoaderCircle className="animate-spin" size={22} />{t("loading")}</div> : pageList.length ? <div className="website-cms-page-list">
+          {pageList.map((item) => {
             const selectedTranslation = item.translations?.find((entry) => entry.language?.toLowerCase() === language) || item.translations?.[0];
-            return <article key={item.id} className={`website-cms-page-row ${form?.id === item.id ? "selected" : ""}`}>
+            return <article key={item.id} className={`website-cms-page-row ${form?.slug === item.slug ? "selected" : ""}`}>
               <div className="website-cms-page-icon"><FileText size={18} /></div>
               <button type="button" className="website-cms-page-copy" onClick={() => beginEdit(item)}>
                 <strong>{selectedTranslation?.title || item.slug}</strong>
@@ -210,7 +230,7 @@ export function AdminWebsiteContentPage() {
               </div>
             </article>;
           })}
-        </div> : <div className="website-cms-empty"><FileText size={23} /><span>{items.length ? t("noFilteredPages") : t("noPages")}</span></div>}
+        </div> : <div className="website-cms-empty"><FileText size={23} /><span>{t("noFilteredPages")}</span></div>}
       </section>
 
       <section className="website-cms-editor" aria-label={form ? t("editor") : t("websitePageEditor")}>
