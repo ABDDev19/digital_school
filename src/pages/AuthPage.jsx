@@ -19,7 +19,6 @@ import {
   Bell,
   BookMarked,
   BookOpen,
-  BookOpenCheck,
   Brain,
   Calculator,
   Check,
@@ -52,7 +51,6 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
   Star,
   Target,
   Trophy,
@@ -66,8 +64,7 @@ import QuizFlow from "../QuizFlow.jsx";
 
 import { useApp } from "../context/AppContext.jsx";
 import Button from "../components/Button.jsx";
-import Brand from "../components/Brand.jsx";
-import LanguagePicker from "../components/LanguagePicker.jsx";
+import AuthLanguageChoices from "../components/AuthLanguageChoices.jsx";
 import PageTitle from "../components/PageTitle.jsx";
 import Field from "../components/Field.jsx";
 import Toggle from "../components/Toggle.jsx";
@@ -192,7 +189,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
           ? "Choose a fresh password."
           : isAdmin
             ? "Welcome back, educator."
-            : "Welcome back, learner.";
+            : "Sign in to your account.";
   const sub =
     mode === "register"
       ? "Create your free student account."
@@ -202,7 +199,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
           ? "Set a new password for the demo flow."
           : isAdmin
             ? "Sign in to your school workspace."
-            : "Sign in and pick up right where you left off.";
+            : "Continue your Little Academy learning journey.";
   const title =
     mode === "register"
       ? "Create your account"
@@ -214,7 +211,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
             ? "Admin sign in"
             : "Student sign in";
   return (
-    <AuthLayout isAdmin={isAdmin}>
+    <AuthLayout isAdmin={isAdmin} showLanguagePicker={isAdmin || !["login", "register"].includes(mode)}>
       <div
         className={`auth-card ${mode === "register" ? "auth-card-register" : ""}`}>
         <span className="eyebrow">
@@ -224,7 +221,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
         </span>
         <h1><LocalizedText>{heading}</LocalizedText></h1>
         <p><LocalizedText>{sub}</LocalizedText></p>
-        <h2><LocalizedText>{title}</LocalizedText></h2>
+        {(mode !== "login" || isAdmin) && <h2><LocalizedText>{title}</LocalizedText></h2>}
         {error && <div className="alert-box error-box"><LocalizedText>{error}</LocalizedText></div>}
         {success && (
           <div className="alert-box success-box">
@@ -234,6 +231,13 @@ export function AuthPage({ role = "student", mode = "login" }) {
         )}
         {mode !== "reset" && (
           <form onSubmit={submit}>
+            {(mode === "register" || (mode === "login" && !isAdmin)) && <AuthLanguageChoices
+              value={form.language}
+              onChange={(language) => {
+                setForm((value) => ({ ...value, language }));
+                setLanguage(language);
+              }}
+            />}
             {mode === "register" && (
               <Field
                 label="Full name"
@@ -300,26 +304,6 @@ export function AuthPage({ role = "student", mode = "login" }) {
                 </label>
               </>
             )}
-            {mode === "login" && !isAdmin && <div className="field-label">
-              <span><LocalizedText>Preferred language</LocalizedText></span>
-              <LanguagePicker
-                value={form.language}
-                onChange={(language) => {
-                  setForm((value) => ({ ...value, language }));
-                  setLanguage(language);
-                }}
-              />
-            </div>}
-            {mode === "register" && <div className="field-label">
-              <span><LocalizedText>Preferred language</LocalizedText></span>
-              <LanguagePicker
-                value={form.language}
-                onChange={(language) => {
-                  setForm((value) => ({ ...value, language }));
-                  setLanguage(language);
-                }}
-              />
-            </div>}
             {mode === "login" && !isAdmin && (
               <div className="auth-links">
                 <Link to="/forgot-password"><LocalizedText>Forgot password?</LocalizedText></Link>
@@ -365,12 +349,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
             <span><LocalizedText>{libraryText(language, "adminLoginHint")}</LocalizedText></span>
           </div>
         )}
-        {mode === "login" && !isAdmin && (
-          <div className="demo-hint">
-            <Sparkles size={15} /><LocalizedText> Any email and password with 6+ characters
-            opens a sample student account.
-          </LocalizedText></div>
-        )}
+        {mode === "login" && !isAdmin && <p className="auth-account-note"><LocalizedText>Sign in with your registered student email and password.</LocalizedText></p>}
         <div className="auth-switch">
           {mode === "register" ? (
             <>
