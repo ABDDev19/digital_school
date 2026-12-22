@@ -101,84 +101,52 @@ const studentNav = [
 ];
 
 export function StudentLayout() {
-  const { user, signOut, t, toast } = useApp();
+  const { signOut, t, toast } = useApp();
   const location = useLocation();
-  const [open, setOpen] = useState(false);
+
   return (
-    <div className="app-shell student-shell">
-      <aside className={`app-sidebar ${open ? "sidebar-open" : ""}`}>
-        <div className="sidebar-top">
-          <Brand compact />
-          <button onClick={() => setOpen(false)} className="sidebar-close">
-            <X />
-          </button>
-        </div>
-        <div className="sidebar-caption"><LocalizedText>YOUR LEARNING SPACE</LocalizedText></div>
-        <nav className="side-nav">
-          {studentNav.map(({ label, to, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              onClick={() => setOpen(false)}
-              className={
+    <div className="app-shell student-shell student-topnav-shell">
+      <header className="student-topnav">
+        <div className="student-topnav-inner">
+          <div className="student-topnav-brand">
+            <Brand compact />
+          </div>
+          <nav className="student-topnav-links" aria-label="Student navigation">
+            {studentNav.map(({ label, to, icon: Icon }) => {
+              const active =
                 location.pathname === to ||
                 (to !== "/student/dashboard" &&
-                  location.pathname.startsWith(`${to}/`))
-                  ? "active"
-                  : ""
-              }>
-              <Icon size={18} />
-              <span><LocalizedText>{t(label)}</LocalizedText></span>
-              {label === "notifications" && <i className="nav-dot" />}
-            </Link>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="side-help">
-            <div><LocalizedText>Need a little help?</LocalizedText></div>
-            <small><LocalizedText>We're here for you.</LocalizedText></small>
-            <Link to="/contact"><LocalizedText>
-              Ask a question </LocalizedText><ArrowRight size={13} />
-            </Link>
-          </div>
+                  location.pathname.startsWith(`${to}/`));
+
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  aria-current={active ? "page" : undefined}
+                  className={`student-topnav-link ${active ? "active" : ""}`}>
+                  <Icon size={17} strokeWidth={2.1} />
+                  <span><LocalizedText>{t(label)}</LocalizedText></span>
+                </Link>
+              );
+            })}
+          </nav>
           <button
-            className="side-signout"
+            type="button"
+            className="student-topnav-logout"
             onClick={() => {
               signOut();
-              location.pathname = "/login";
-              window.location.href = "/login";
+              window.location.assign("/login");
             }}>
-            <LogIn size={17} />
+            <LogIn size={16} />
             <LocalizedText>{t("logout")}</LocalizedText>
           </button>
         </div>
-      </aside>
+      </header>
       <div className="app-main">
-        <header className="app-topbar">
-          <button
-            className="mobile-menu"
-            onClick={() => setOpen(true)}
-            aria-label="Open menu">
-            <Menu />
-          </button>
-          <div className="topbar-greeting">
-            <span><LocalizedText>YOUR HAPPY PLACE TO LEARN</LocalizedText></span>
-            <b><LocalizedText>
-              Small steps make big things happen </LocalizedText><Sparkles size={15} />
-            </b>
-          </div>
-        </header>
         <main className="student-content">
           <Outlet />
         </main>
       </div>
-      {open && (
-        <button
-          className="sidebar-scrim"
-          aria-label="Close menu"
-          onClick={() => setOpen(false)}
-        />
-      )}
       {toast && (
         <div className="toast">
           <CheckCircle2 size={18} />

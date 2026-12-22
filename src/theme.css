@@ -2053,3 +2053,181 @@ html[dir="rtl"] h4 { font-family: "Vazirmatn", "DM Sans", sans-serif; }
 .student-settings-empty{display:flex;align-items:center;gap:12px;padding:14px;border:1px dashed #d9e5e2;border-radius:13px;background:#f9fbfa}.student-settings-empty>span{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:12px;background:#fff1d2;color:#a97805}.student-settings-empty strong{color:#354b4c;font-size:13px}.student-settings-empty p{margin:4px 0 0;color:#819090;font-size:11px;line-height:1.5}.student-setting-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #edf1f0}.student-setting-icon{display:grid;place-items:center;width:37px;height:37px;flex:none;border-radius:12px;background:#f1f7f5;color:#087f83}.student-setting-copy{display:grid;gap:4px;min-width:0;flex:1}.student-setting-copy strong{color:#324748;font-size:13px}.student-setting-copy small{color:#839191;font-size:11px;line-height:1.4}.student-setting-switch{position:relative;width:44px;height:25px;flex:none;padding:3px;border:0;border-radius:20px;background:#d3ddda;cursor:pointer;transition:background .18s}.student-setting-switch span{display:block;width:19px;height:19px;border-radius:50%;background:white;box-shadow:0 1px 4px #243a3a35;transition:transform .18s}.student-setting-switch.is-on{background:#07878a}.student-setting-switch.is-on span{transform:translateX(19px)}[dir="rtl"] .student-setting-switch.is-on span{transform:translateX(-19px)}.student-settings-language{display:flex;align-items:center;justify-content:flex-start}.student-settings-security-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #edf1f0}.student-settings-security-row>span:first-child{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:12px;background:#e8f5f1;color:#087f83}.student-settings-security-row>div{flex:1}.student-settings-security-row strong{color:#35494a;font-size:13px}.student-settings-security-row p{margin:4px 0 0;color:#849191;font-size:11px;line-height:1.45}.student-settings-security-row button,.student-settings-security-row small{padding:7px 10px;border:0;border-radius:9px;background:#f1f4f3;color:#829090;font-size:10px;font-weight:700}.student-settings-security-row button{cursor:not-allowed}
 @media(max-width:850px){.student-settings-layout{grid-template-columns:1fr}.student-settings-nav{position:static;display:flex;overflow-x:auto;gap:4px;padding:7px}.student-settings-tab{flex:none;white-space:nowrap}.student-settings-tab.is-active::before{display:none}}
 @media(max-width:560px){.student-settings-page{padding:18px 13px 42px}.student-settings-layout{gap:14px}.student-settings-card{padding:15px;border-radius:14px}.student-settings-data-grid,.student-settings-metrics{grid-template-columns:1fr}.student-settings-metric{grid-template-columns:35px 1fr;align-items:center}.student-settings-metric>span{grid-row:span 3}.student-settings-metric strong{font-size:22px}.student-settings-security-row{align-items:flex-start;flex-wrap:wrap}.student-settings-security-row>div{min-width:130px}.student-settings-security-row button,.student-settings-security-row small{margin-inline-start:auto}}
+
+
+/* Student workspace: compact horizontal navigation inspired by the new reference. */
+.app-shell.student-topnav-shell {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  background: #f4f7f7;
+}
+
+.student-topnav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  width: 100%;
+  padding: 14px clamp(16px, 3vw, 42px);
+  background: linear-gradient(180deg, rgba(244, 247, 247, 0.98), rgba(244, 247, 247, 0.88));
+  backdrop-filter: blur(14px);
+}
+
+.student-topnav-inner {
+  display: flex;
+  width: min(1360px, 100%);
+  min-height: 66px;
+  align-items: center;
+  gap: 17px;
+  margin: 0 auto;
+  padding: 9px 14px;
+  border: 1px solid #e4ebea;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(37, 67, 68, 0.07);
+}
+
+.student-topnav-brand {
+  flex: 0 0 auto;
+}
+
+.student-topnav-brand .brand {
+  min-width: 156px;
+}
+
+.student-topnav-brand .brand-mark {
+  width: 40px;
+  height: 40px;
+}
+
+.student-topnav-links {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.student-topnav-link {
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border-radius: 13px;
+  color: #5c6d6f;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .18s ease, color .18s ease, transform .18s ease;
+}
+
+.student-topnav-link:hover {
+  transform: translateY(-1px);
+  background: #f1f8f7;
+  color: var(--student-teal-deep);
+}
+
+.student-topnav-link.active {
+  background: #e8f5f2;
+  color: var(--student-teal-deep);
+}
+
+.student-topnav-link.active svg {
+  color: var(--student-teal);
+}
+
+.student-topnav-logout {
+  display: inline-flex;
+  min-height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 13px;
+  background: #f6c742;
+  color: #3a3420;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+
+.student-topnav-logout:hover {
+  transform: translateY(-1px);
+  background: #f3bb2c;
+}
+
+.student-topnav-shell > .app-main {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  background: #f4f7f7;
+}
+
+.student-topnav-shell .student-content {
+  width: 100%;
+}
+
+@media (max-width: 1120px) {
+  .student-topnav-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 12px;
+    padding: 10px 13px 8px;
+  }
+
+  .student-topnav-links {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    padding: 2px 0 3px;
+  }
+
+  .student-topnav-links::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .student-topnav {
+    padding: 9px 10px;
+  }
+
+  .student-topnav-inner {
+    border-radius: 18px;
+    padding: 8px 9px 6px;
+  }
+
+  .student-topnav-brand .brand {
+    min-width: 0;
+  }
+
+  .student-topnav-brand .brand-mark {
+    width: 35px;
+    height: 35px;
+  }
+
+  .student-topnav-link {
+    min-height: 39px;
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .student-topnav-logout {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+}
