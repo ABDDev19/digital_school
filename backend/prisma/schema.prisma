@@ -198,6 +198,7 @@ model User {
   role                UserRole     @default(STUDENT)
   grade               String?
   preferredLanguage   Language     @default(EN)
+  bookLanguage        Language?
   isActive            Boolean      @default(true)
   sessions            Session[]
   createdContent      ContentItem[] @relation("ContentCreator")

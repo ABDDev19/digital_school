@@ -64,7 +64,7 @@ import QuizFlow from "../QuizFlow.jsx";
 
 import { useApp } from "../context/AppContext.jsx";
 import Button from "../components/Button.jsx";
-import AuthLanguageChoices from "../components/AuthLanguageChoices.jsx";
+import BookLanguageChoices from "../components/BookLanguageChoices.jsx";
 import PageTitle from "../components/PageTitle.jsx";
 import Field from "../components/Field.jsx";
 import Toggle from "../components/Toggle.jsx";
@@ -85,7 +85,7 @@ export function AuthPage({ role = "student", mode = "login" }) {
     password: "",
     confirm: "",
     grade: "",
-    language,
+    bookLanguage: "",
   });
   const change = (event) =>
     setForm((value) => ({ ...value, [event.target.name]: event.target.value }));
@@ -127,6 +127,10 @@ export function AuthPage({ role = "student", mode = "login" }) {
         setError("Choose a grade to personalize your learning space.");
         return;
       }
+      if (!form.bookLanguage) {
+        setError("Choose Pashto or Dari/Persian books before creating your account.");
+        return;
+      }
       setSubmitting(true);
       try {
         const { user: serverUser } = await apiRequest("/api/auth/register", {
@@ -136,10 +140,11 @@ export function AuthPage({ role = "student", mode = "login" }) {
             email: form.email.trim(),
             password: form.password,
             grade: form.grade,
-            preferredLanguage: form.language.toUpperCase(),
+            preferredLanguage: language.toUpperCase(),
+            bookLanguage: form.bookLanguage.toUpperCase(),
           },
         });
-        const preferred = serverUser.preferredLanguage || form.language;
+        const preferred = serverUser.preferredLanguage || language;
         signIn({ ...serverUser, role: serverUser.role.toLowerCase(), language: preferred });
         setLanguage(preferred);
         navigate("/student/dashboard");
@@ -161,7 +166,6 @@ export function AuthPage({ role = "student", mode = "login" }) {
         body: {
           email: form.email.trim(),
           password: form.password,
-          ...(!isAdmin ? { preferredLanguage: form.language.toUpperCase() } : {}),
         },
       });
       const expectedRole = isAdmin ? "ADMIN" : "STUDENT";
@@ -231,11 +235,10 @@ export function AuthPage({ role = "student", mode = "login" }) {
         )}
         {mode !== "reset" && (
           <form onSubmit={submit}>
-            {(mode === "register" || (mode === "login" && !isAdmin)) && <AuthLanguageChoices
-              value={form.language}
-              onChange={(language) => {
-                setForm((value) => ({ ...value, language }));
-                setLanguage(language);
+            {mode === "register" && <BookLanguageChoices
+              value={form.bookLanguage}
+              onChange={(bookLanguage) => {
+                setForm((value) => ({ ...value, bookLanguage }));
               }}
             />}
             {mode === "register" && (

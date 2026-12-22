@@ -2268,7 +2268,7 @@ html[dir="rtl"] h4 { font-family: "Vazirmatn", "DM Sans", sans-serif; }
 }
 .auth-redesign .auth-story-copy { margin-top: clamp(34px, 5vh, 62px); }
 .auth-redesign .auth-story-copy h2 { max-width: 520px; font-size: clamp(34px, 4.4vw, 54px); }
-.auth-redesign .auth-learning-art { flex: 1; width: 100%; min-height: 290px; margin: 8px auto 0; }
+.auth-redesign .auth-learning-art { flex: 1; width: 100%; min-height: 290px; margin: 8px auto 0; perspective: 1000px; transform-style: preserve-3d; }
 .auth-redesign .auth-art-halo {
   position: absolute;
   top: 50%;
@@ -2312,19 +2312,21 @@ html[dir="rtl"] h4 { font-family: "Vazirmatn", "DM Sans", sans-serif; }
   border-radius: 20px;
   color: #087f83;
   background: #fff9e9;
-  box-shadow: 0 12px 25px #123f4433;
+  box-shadow: inset 2px 2px 3px #ffffff, inset -3px -4px 6px #00000012, 0 9px 0 #063f4420, 0 18px 25px #123f4433;
+  transform-style: preserve-3d;
   animation: auth-learning-float 4.5s ease-in-out infinite;
 }
-.auth-redesign .auth-art-bubble-book { top: 16%; left: 9%; transform: rotate(-10deg); }
-.auth-redesign .auth-art-bubble-light { top: 4%; right: 12%; color: #aa7910; background: #fff0c1; animation-delay: -1.2s; }
-.auth-redesign .auth-art-bubble-trophy { right: 2%; bottom: 17%; color: #6856a6; background: #f1eaff; animation-delay: -2.1s; }
-.auth-redesign .auth-art-bubble-spark { bottom: 13%; left: 4%; color: #b85b84; background: #ffedf4; animation-delay: -.6s; }
+.auth-redesign .auth-art-bubble-book { top: 16%; left: 9%; transform: perspective(500px) rotateX(9deg) rotateY(-14deg) rotate(-10deg); }
+.auth-redesign .auth-art-bubble-light { top: 4%; right: 12%; color: #aa7910; background: #fff0c1; transform: perspective(500px) rotateX(12deg) rotateY(13deg) rotate(9deg); animation-delay: -1.2s; }
+.auth-redesign .auth-art-bubble-trophy { right: 2%; bottom: 17%; color: #6856a6; background: #f1eaff; transform: perspective(500px) rotateX(-9deg) rotateY(12deg) rotate(-8deg); animation-delay: -2.1s; }
+.auth-redesign .auth-art-bubble-spark { bottom: 13%; left: 4%; color: #b85b84; background: #ffedf4; transform: perspective(500px) rotateX(-12deg) rotateY(-9deg) rotate(7deg); animation-delay: -.6s; }
 .auth-redesign .auth-form-inner .auth-card h1 { color: #26393b; font-size: clamp(31px, 3.5vw, 43px); }
 .auth-redesign .auth-form-inner .auth-card > p { margin-bottom: 26px; }
 .auth-redesign .auth-account-note { margin: 15px 0 0; color: #7c8989; font-size: 11px; line-height: 1.55; }
 .auth-language-choices { min-width: 0; margin: 0 0 18px; padding: 0; border: 0; }
 .auth-language-choices legend { margin: 0 0 8px; color: #45595a; font-size: 11px; font-weight: 750; }
-.auth-language-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.auth-language-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.book-language-note { margin: -2px 0 9px; color: #7b8c8d; font-size: 10px; font-weight: 450; line-height: 1.5; }
 .auth-language-option {
   display: grid;
   min-width: 0;
@@ -2337,12 +2339,13 @@ html[dir="rtl"] h4 { font-family: "Vazirmatn", "DM Sans", sans-serif; }
   border-radius: 13px;
   color: #3b5052;
   background: #fff;
+  box-shadow: 0 3px 0 #d4e3e0, 0 8px 14px #263d450a;
   cursor: pointer;
   transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 .auth-language-option:hover { border-color: #8bc9c4; background: #f5fbf9; transform: translateY(-1px); }
 .auth-language-option:focus-visible { outline: 3px solid #087f8355; outline-offset: 2px; }
-.auth-language-option.is-selected { border-color: #087f83; color: #076a70; background: #eaf7f3; box-shadow: inset 0 0 0 1px #087f83; }
+.auth-language-option.is-selected { border-color: #087f83; color: #076a70; background: #eaf7f3; box-shadow: inset 0 0 0 1px #087f83, 0 3px 0 #b5d8d0, 0 8px 14px #087f8318; }
 .auth-language-option > span { font-size: 13px; font-weight: 800; line-height: 1.2; }
 .auth-language-option > small { color: #7b8c8d; font-size: 9px; font-weight: 650; }
 @keyframes auth-learning-float { 0%, 100% { margin-top: 0; } 50% { margin-top: -8px; } }

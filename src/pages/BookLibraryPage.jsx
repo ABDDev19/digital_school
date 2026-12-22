@@ -13,7 +13,7 @@ const textOf = (value) => typeof value === "string" ? value : value?.text || "";
 export function StudentBooksPage() {
   const { language, user } = useApp();
   const t = (key, values) => libraryText(language, key, values);
-  const selectedAccountLanguage = String(user?.preferredLanguage || language || "").toLowerCase();
+  const selectedAccountLanguage = String(user?.bookLanguage || "").toLowerCase();
   const preferredContentLanguage = user?.role === "student" && ["fa", "ps"].includes(selectedAccountLanguage) ? selectedAccountLanguage : "";
   const [books, setBooks] = useState([]);
   const [query, setQuery] = useState("");
@@ -80,7 +80,7 @@ export function StudentBooksPage() {
             {!preferredContentLanguage && <option value="">{t("allLanguages")}</option>}
             {Object.entries(languageLabels[language] || languageLabels.en).filter(([code]) => !preferredContentLanguage || code === preferredContentLanguage).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
           </select>
-          {preferredContentLanguage && <span className="text-[10px] font-normal text-[#82778f]">{t("bookLanguageFromLogin")}</span>}
+          {preferredContentLanguage && <span className="text-[10px] font-normal text-[#82778f]">{t("bookLanguageFromRegistration")}</span>}
         </label>
       </section>
 

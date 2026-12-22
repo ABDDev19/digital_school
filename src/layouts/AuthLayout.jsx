@@ -28,7 +28,7 @@ export default function AuthLayout({
               <LocalizedText>
                 {isAdmin
                   ? "Bring your lessons, books, and learning games together in one calm school workspace."
-                  : "Explore lessons, books, and games in the language that feels most like home."}
+                  : "Keep learning with lessons, books, and games made for curious minds."}
               </LocalizedText>
             </p>
           </div>

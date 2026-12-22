@@ -33,13 +33,13 @@ const registerLimiter = rateLimit({
 const loginSchema = z.object({
   email: z.string().trim().email().toLowerCase().max(254),
   password: z.string().min(1).max(200),
-  preferredLanguage: z.enum(["EN", "FA", "PS"]).optional(),
 });
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().email().toLowerCase().max(254),
   password: z.string().min(8).max(200),
   grade: z.enum(Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)),
+  bookLanguage: z.enum(["FA", "PS"]),
   preferredLanguage: z.enum(["EN", "FA", "PS"]).default("EN"),
 });
 
@@ -65,6 +65,7 @@ router.post("/register", registerLimiter, async (req, res) => {
       email: values.email,
       passwordHash: await bcrypt.hash(values.password, 12),
       grade: values.grade,
+      bookLanguage: values.bookLanguage,
       preferredLanguage: values.preferredLanguage,
       role: "STUDENT",
     },
@@ -75,7 +76,7 @@ router.post("/register", registerLimiter, async (req, res) => {
 
 router.post("/login", loginLimiter, async (req, res, next) => {
   try {
-    const { email, password, preferredLanguage } = loginSchema.parse(req.body);
+    const { email, password } = loginSchema.parse(req.body);
     const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     const validPassword = user ? await bcrypt.compare(password, user.passwordHash) : false;
 
@@ -83,11 +84,8 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       throw new HttpError(401, "Email or password is incorrect.", "INVALID_CREDENTIALS");
     }
 
-    const authenticatedUser = user.role === "STUDENT" && preferredLanguage
-      ? await prisma.user.update({ where: { id: user.id }, data: { preferredLanguage } })
-      : user;
-    await startSession(authenticatedUser, res);
-    res.json({ user: publicUser(authenticatedUser) });
+    await startSession(user, res);
+    res.json({ user: publicUser(user) });
   } catch (error) {
     next(error);
   }

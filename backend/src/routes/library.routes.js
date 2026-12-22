@@ -189,12 +189,8 @@ function studentGrade(req, requestedGrade) {
 
 function studentPreferredBookLanguage(req) {
   if (req.auth?.user?.role !== "STUDENT") return null;
-  const preferred = String(req.auth.user.preferredLanguage || "").toLowerCase();
+  const preferred = String(req.auth.user.bookLanguage || "").toLowerCase();
   return ["fa", "ps"].includes(preferred) ? preferred : null;
-}
-
-function effectiveBookLanguage(req, requestedLanguage) {
-  return studentPreferredBookLanguage(req) || requestedLanguage;
 }
 
 function requirePreferredBookLanguage(req, contentLanguage) {
@@ -247,7 +243,7 @@ router.get("/subjects", optionalAuth, async (req, res) => {
     lang: languageSchema.default("en"),
     grade: z.coerce.number().int().min(1).max(12).optional(),
   }).parse(req.query);
-  const displayLanguage = effectiveBookLanguage(req, query.lang);
+  const displayLanguage = query.lang;
   const contentLanguage = studentPreferredBookLanguage(req);
   const grade = studentGrade(req, query.grade);
   const subjects = await prisma.subject.findMany({
@@ -279,7 +275,7 @@ router.get("/books", optionalAuth, async (req, res) => {
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(24),
   }).parse(req.query);
-  const displayLanguage = effectiveBookLanguage(req, query.lang);
+  const displayLanguage = query.lang;
   const contentLanguage = studentPreferredBookLanguage(req) || query.contentLanguage;
   const grade = studentGrade(req, query.grade);
   const where = {
@@ -308,7 +304,7 @@ router.get("/books", optionalAuth, async (req, res) => {
 });
 
 router.get("/books/:slug", optionalAuth, async (req, res) => {
-  const language = effectiveBookLanguage(req, languageFromQuery(req.query.lang));
+  const language = languageFromQuery(req.query.lang);
   const contentLanguage = studentPreferredBookLanguage(req);
   const item = await prisma.book.findFirst({
     where: {

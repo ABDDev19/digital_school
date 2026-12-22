@@ -16,6 +16,7 @@ export function publicUser(user) {
     role: user.role,
     grade: user.grade,
     preferredLanguage: user.preferredLanguage.toLowerCase(),
+    bookLanguage: user.bookLanguage?.toLowerCase() ?? null,
   };
 }
 
