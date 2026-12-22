@@ -39,6 +39,7 @@ function toPublicItem(item, language = "en") {
         language: data?.language || "en",
         minGrade: data?.minGrade || null,
         maxGrade: data?.maxGrade || null,
+        thumbnailUrl: data?.thumbnailUrl || null,
         originalUrl,
         embedUrl: approvedEmbedUrl,
         playingMethod: isExternalGame && !approvedEmbedUrl ? "EXTERNAL" : playingMethod,

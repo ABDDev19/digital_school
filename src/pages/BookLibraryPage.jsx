@@ -7,80 +7,38 @@ import PageTitle from "../components/PageTitle.jsx";
 import { apiAssetUrl, apiRequest } from "../lib/api.js";
 import { languageLabels, libraryText } from "../lib/libraryCopy.js";
 
-const gradeNumber = (value) => Number(String(value || "").match(/\d{1,2}/)?.[0]) || "";
 const textOf = (value) => typeof value === "string" ? value : value?.text || "";
 
 export function StudentBooksPage() {
-  const { language, user } = useApp();
+  const { language } = useApp();
   const t = (key, values) => libraryText(language, key, values);
-  const selectedAccountLanguage = String(user?.bookLanguage || "").toLowerCase();
-  const preferredContentLanguage = user?.role === "student" && ["fa", "ps"].includes(selectedAccountLanguage) ? selectedAccountLanguage : "";
   const [books, setBooks] = useState([]);
   const [query, setQuery] = useState("");
-  const [grade, setGrade] = useState(String(gradeNumber(user?.grade) || ""));
-  const [subject, setSubject] = useState("");
-  const [contentLanguage, setContentLanguage] = useState(preferredContentLanguage);
-  const [subjectOptions, setSubjectOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
-
-  useEffect(() => {
-    if (!grade && user?.grade) setGrade(String(gradeNumber(user.grade)));
-  }, [grade, user?.grade]);
-
-  useEffect(() => {
-    setContentLanguage(preferredContentLanguage);
-  }, [preferredContentLanguage]);
 
   useEffect(() => {
     let current = true;
     setLoading(true);
     setError("");
     const params = new URLSearchParams({ lang: language, limit: "100" });
-    if (grade) params.set("grade", grade);
-    if (subject) params.set("subject", subject);
-    if (contentLanguage) params.set("contentLanguage", contentLanguage);
     if (query.trim()) params.set("q", query.trim());
-    const subjectParams = new URLSearchParams({ lang: language });
-    if (grade) subjectParams.set("grade", grade);
-    Promise.all([apiRequest(`/api/books?${params}`), apiRequest(`/api/subjects?${subjectParams}`)])
-      .then(([{ items }, { items: subjects }]) => { if (current) { setBooks(items || []); setSubjectOptions(subjects || []); } })
+    apiRequest(`/api/books?${params}`)
+      .then(({ items }) => { if (current) setBooks(items || []); })
       .catch((reason) => { if (current) setError(reason.message); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [language, grade, subject, contentLanguage, query, retryCount]);
+  }, [language, query, retryCount]);
 
   return (
     <div className="space-y-7">
       <PageTitle eyebrow={t("books")} title={t("libraryTitle")} description={t("libraryIntro")} />
-      <section className="grid gap-3 rounded-3xl border border-[#eadfcf] bg-[#fffdf8] p-4 shadow-[0_5px_0_rgba(71,48,100,.06)] md:grid-cols-[minmax(190px,1.4fr)_repeat(3,minmax(130px,1fr))] md:p-5">
-        <label className="relative block">
+      <section className="rounded-3xl border border-[#eadfcf] bg-[#fffdf8] p-3 shadow-[0_5px_0_rgba(71,48,100,.06)] sm:p-4">
+        <label className="relative mx-auto block w-full max-w-3xl">
           <span className="sr-only">{t("search")}</span>
-          <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#766b86]" size={17} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} className="w-full rounded-xl border border-[#e7deeb] bg-white py-3 pe-3 ps-10 text-sm outline-none transition focus:border-[#6654a6] focus:ring-2 focus:ring-[#6654a6]/15" />
-        </label>
-        <label className="grid gap-1 text-xs font-semibold text-[#695f77]">
-          {t("grade")}
-          <select value={grade} onChange={(event) => setGrade(event.target.value)} className="rounded-xl border border-[#e7deeb] bg-white px-3 py-3 text-sm text-[#302349] outline-none focus:border-[#6654a6]">
-            <option value="">{t("allGrades")}</option>
-            {Array.from({ length: 12 }, (_, index) => index + 1).map((item) => <option key={item} value={item}>{t("gradeLabel", { grade: item.toLocaleString(language) })}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs font-semibold text-[#695f77]">
-          {t("subject")}
-          <select value={subject} onChange={(event) => setSubject(event.target.value)} className="rounded-xl border border-[#e7deeb] bg-white px-3 py-3 text-sm text-[#302349] outline-none focus:border-[#6654a6]">
-            <option value="">{t("allSubjects")}</option>
-            {subjectOptions.map((item) => <option key={item.slug} value={item.slug}>{item.translation?.name || item.slug}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs font-semibold text-[#695f77]">
-          {t("contentLanguage")}
-          <select value={contentLanguage} disabled={!!preferredContentLanguage} onChange={(event) => setContentLanguage(event.target.value)} className="rounded-xl border border-[#e7deeb] bg-white px-3 py-3 text-sm text-[#302349] outline-none focus:border-[#6654a6] disabled:cursor-not-allowed disabled:bg-[#f7f4fa]">
-            {!preferredContentLanguage && <option value="">{t("allLanguages")}</option>}
-            {Object.entries(languageLabels[language] || languageLabels.en).filter(([code]) => !preferredContentLanguage || code === preferredContentLanguage).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
-          {preferredContentLanguage && <span className="text-[10px] font-normal text-[#82778f]">{t("bookLanguageFromRegistration")}</span>}
+          <Search className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[#766b86]" size={18} />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} className="block h-14 w-full rounded-2xl border border-[#e7deeb] bg-white py-0 pe-4 ps-12 text-base leading-normal text-[#302349] outline-none transition placeholder:text-[#958ba0] focus:border-[#6654a6] focus:ring-2 focus:ring-[#6654a6]/15" />
         </label>
       </section>
 

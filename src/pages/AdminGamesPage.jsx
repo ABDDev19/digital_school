@@ -1,10 +1,11 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Star, Trash2, UploadCloud, X, Link2, CheckCircle2, Pencil } from "lucide-react";
+import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, Star, Trash2, UploadCloud, X, Link2, CheckCircle2, Pencil, PackageOpen } from "lucide-react";
 import { apiRequest } from "../lib/api.js";
 import { discardGameUploads, uploadGameZip } from "../lib/gameUploads.js";
 import { gameText } from "../lib/gameCopy.js";
 import { useApp } from "../context/AppContext.jsx";
 import PageTitle from "../components/PageTitle.jsx";
+import ImportGameCollectionsModal from "../components/admin/ImportGameCollectionsModal.jsx";
 
 const languages = [
   { code: "en", label: "english" },
@@ -62,6 +63,7 @@ export function AdminGamesPage() {
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
   const [importing, setImporting] = useState(false);
+  const [collectionModalOpen, setCollectionModalOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoadError("");
@@ -119,6 +121,12 @@ export function AdminGamesPage() {
     }
   };
 
+  const handleCollectionsImported = async ({ created, skipped }) => {
+    setActionNotice(t("collectionImportSummary").replace("{created}", String(created)).replace("{skipped}", String(skipped)));
+    setActionError("");
+    await refresh();
+  };
+
   const markExternalReviewed = async (item) => {
     setBusyId(item.id);
     setActionError("");
@@ -163,6 +171,9 @@ export function AdminGamesPage() {
         title={t("title")}
         description={t("intro")}
         actions={<div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setCollectionModalOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-[#cde5df] bg-white px-4 py-3 text-sm font-bold text-[#087f83] shadow-sm transition hover:bg-[#f2faf7]">
+            <PackageOpen size={17} /> {t("importCollections")}
+          </button>
           <button type="button" disabled={importing} onClick={() => void importStarterGames()} className="inline-flex items-center gap-2 rounded-xl border border-[#cde5df] bg-white px-4 py-3 text-sm font-bold text-[#087f83] shadow-sm transition hover:bg-[#f2faf7] disabled:opacity-60">
             {importing ? <LoaderCircle size={17} className="animate-spin" /> : <Link2 size={17} />} {importing ? t("importingStarterCollection") : t("importStarterCollection")}
           </button>
@@ -231,6 +242,7 @@ export function AdminGamesPage() {
       </section>
 
       {modalOpen && <AddGameModal key={editingItem?.id || "new"} t={t} initialItem={editingItem} onClose={() => { setModalOpen(false); setEditingItem(null); }} onSaved={async () => { setModalOpen(false); setEditingItem(null); await refresh(); }} />}
+      {collectionModalOpen && <ImportGameCollectionsModal t={t} onClose={() => setCollectionModalOpen(false)} onImported={handleCollectionsImported} />}
     </div>
   );
 }

@@ -2,7 +2,7 @@ const copy = {
   en: {
     books: "Books",
     libraryTitle: "The school book library",
-    libraryIntro: "Find published books for your grade, subject, and language.",
+    libraryIntro: "Search the published books available to you.",
     adminTitle: "Book library",
     adminIntro: "Organize curriculum books, rights, chapters, and lessons.",
     addBook: "Add a book",
@@ -86,7 +86,7 @@ const copy = {
   fa: {
     books: "کتاب‌ها",
     libraryTitle: "کتابخانهٔ درسی",
-    libraryIntro: "کتاب‌های منتشرشده را بر پایهٔ صنف، مضمون و زبان پیدا کنید.",
+    libraryIntro: "در میان کتاب‌های منتشرشده در دسترس خود جست‌وجو کنید.",
     adminTitle: "مدیریت کتاب‌ها",
     adminIntro: "کتاب‌های درسی، مجوزها، فصل‌ها و درس‌ها را تنظیم کنید.",
     addBook: "افزودن کتاب",
@@ -170,7 +170,7 @@ const copy = {
   ps: {
     books: "کتابونه",
     libraryTitle: "د ښوونځي کتابتون",
-    libraryIntro: "خپلې ټولګۍ، مضمون او ژبې ته خپاره شوي کتابونه ومومئ.",
+    libraryIntro: "په هغو خپرو شویو کتابونو کې لټون وکړئ چې تاسو ته شته.",
     adminTitle: "د کتابونو اداره",
     adminIntro: "درسي کتابونه، اجازې، څپرکي او درسونه تنظیم کړئ.",
     addBook: "کتاب زیاتول",
