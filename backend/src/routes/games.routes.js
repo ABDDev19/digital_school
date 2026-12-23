@@ -170,15 +170,66 @@ function subjectForGame(title, entry) {
   return subjectCopy.logic;
 }
 
-function makeThumbnail(title, subject, index) {
-  const safe = (value) => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character]);
+function findThumbnailAsset(entries, entryPath, title) {
+  const imageExtensions = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
+  const directory = entryPath.includes("/") ? entryPath.slice(0, entryPath.lastIndexOf("/") + 1) : "";
+  const titleWords = (title || "").toLowerCase().normalize("NFKD").match(/[a-z0-9]+/g) || [];
+  const candidates = entries.filter(({ path }) => {
+    const extension = path.split(".").at(-1)?.toLowerCase();
+    return imageExtensions.has(extension) && (!directory || path.startsWith(directory));
+  });
+  if (!candidates.length) return null;
+
+  const score = ({ path, content }) => {
+    const normalized = path.toLowerCase();
+    const filename = normalized.split("/").at(-1);
+    const explicitThumbnail = /(^|[-_.])(thumbnail|thumb|cover|preview|poster|splash|hero|banner|screenshot)([-_.]|$)/.test(filename);
+    const matchingTitleWords = titleWords.filter((word) => word.length > 2 && normalized.includes(word)).length;
+    const spritePenalty = /sprite|atlas|tilesheet|texture|spritesheet|cursor|button/.test(normalized) ? 80 : 0;
+    const sizeBonus = Math.min(20, Math.log2(Math.max(content?.byteLength || 1, 1)));
+    return (explicitThumbnail ? 100 : 0) + matchingTitleWords * 12 + sizeBonus - spritePenalty;
+  };
+  return candidates.sort((left, right) => score(right) - score(left))[0];
+}
+
+function makeThumbnail(title, subject, index = 0) {
+  const safe = (value) => String(value || "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character]);
+  const source = `${title} ${subject}`.toLowerCase();
   const palettes = [
-    ["#fff0c2", "#ffc85b", "#8a5c11"], ["#dbf5ee", "#71cdb7", "#145d54"],
-    ["#e4e1ff", "#a99cf0", "#493c92"], ["#ffe1e5", "#f28ca0", "#8f3651"],
-    ["#e2efff", "#86b7f4", "#285697"], ["#f9e6d3", "#e4aa6b", "#78471e"],
+    ["#e5f3e7", "#52a77c", "#174b3d", "#f4cf68"],
+    ["#e9eaff", "#7181e8", "#333c85", "#f6c76c"],
+    ["#fff0df", "#ee9c53", "#7c461f", "#f6d56d"],
+    ["#fce6ee", "#e67ca1", "#78304f", "#68c3b3"],
+    ["#e3f2f8", "#59a8c5", "#244f70", "#f5ce62"],
+    ["#edf3da", "#8ab358", "#3e6137", "#f2bd59"],
   ];
-  const [background, accent, ink] = palettes[index % palettes.length];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" role="img" aria-label="${safe(title)} game thumbnail"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#fffdf9"/></linearGradient><linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="${accent}"/></linearGradient></defs><rect width="480" height="270" rx="28" fill="url(#bg)"/><circle cx="410" cy="57" r="76" fill="${accent}" opacity=".22"/><circle cx="404" cy="68" r="47" fill="${accent}" opacity=".35"/><rect x="34" y="35" width="146" height="146" rx="34" fill="${accent}" opacity=".26" transform="rotate(-8 107 108)"/><rect x="47" y="48" width="118" height="118" rx="29" fill="url(#tile)" stroke="#fff" stroke-width="5"/><path d="M78 111l18 18 38-43" fill="none" stroke="${ink}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="371" cy="187" r="8" fill="${accent}"/><circle cx="400" cy="202" r="5" fill="${ink}" opacity=".5"/><text x="47" y="216" fill="${ink}" font-family="Arial,sans-serif" font-size="22" font-weight="700">${safe(title.slice(0, 34))}</text><text x="48" y="240" fill="${ink}" opacity=".72" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">${safe(subject.toUpperCase())}</text><rect x="370" y="28" width="74" height="29" rx="14" fill="#fff" opacity=".82"/><text x="407" y="47" text-anchor="middle" fill="${ink}" font-family="Arial,sans-serif" font-size="10" font-weight="700">PLAY</text></svg>`;
+  let themeIndex = index % palettes.length;
+  let symbol = "🎮";
+  if (/mosque|islam|quran|koran|prayer|salah|wudu|ramadan|hajj|prophet|hadith|seerah|iman|allah|eid/.test(source)) {
+    themeIndex = 0;
+    symbol = /quran|koran|hadith|book/.test(source) ? "📖" : /ramadan|eid/.test(source) ? "🌙" : /hajj/.test(source) ? "🧭" : "🕌";
+  } else if (/math|number|count|sum|fraction|geometry|clock|money/.test(source)) {
+    themeIndex = 1;
+    symbol = "🔢";
+  } else if (/read|letter|alphabet|word|spelling|vocab|grammar|phonics|story|book|english/.test(source)) {
+    themeIndex = 3;
+    symbol = "🔤";
+  } else if (/space|planet|rocket|science|biology|physics|chemistry|earth|experiment/.test(source)) {
+    themeIndex = 4;
+    symbol = /space|planet|rocket/.test(source) ? "🚀" : "🔬";
+  } else if (/animal|nature|forest|ocean|farm|bird|fish/.test(source)) {
+    themeIndex = 5;
+    symbol = "🐾";
+  } else if (/puzzle|maze|logic|memory|match|sequence|difference/.test(source)) {
+    themeIndex = 1;
+    symbol = "🧩";
+  } else if (/paint|color|colour|draw|music|create|decorate/.test(source)) {
+    themeIndex = 2;
+    symbol = "🎨";
+  }
+  const [background, accent, ink, highlight] = palettes[themeIndex];
+  const label = safe((subject || "Learning game").toUpperCase().slice(0, 30));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" role="img" aria-label="${safe(title)} game thumbnail"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#fffdf9"/></linearGradient><linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="${accent}"/></linearGradient></defs><rect width="480" height="270" rx="28" fill="url(#bg)"/><circle cx="404" cy="50" r="93" fill="${accent}" opacity=".17"/><circle cx="414" cy="214" r="72" fill="${highlight}" opacity=".22"/><path d="M235 40c64 0 116 52 116 116s-52 87-116 87-116-23-116-87S171 40 235 40Z" fill="${accent}" opacity=".15"/><rect x="41" y="39" width="128" height="128" rx="33" fill="url(#tile)" stroke="#fff" stroke-width="6"/><text x="105" y="132" text-anchor="middle" font-family="'Segoe UI Emoji',Arial,sans-serif" font-size="76">${symbol}</text><rect x="190" y="64" width="225" height="34" rx="17" fill="#fff" opacity=".72"/><text x="207" y="86" fill="${ink}" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="1.4">LITTLE ACADEMY</text><text x="43" y="213" fill="${ink}" font-family="Arial,sans-serif" font-size="25" font-weight="800">${safe(String(title || "Learning game").slice(0, 28))}</text><text x="45" y="241" fill="${ink}" opacity=".76" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="1">${label}</text><path d="M423 115v40l32-20z" fill="${ink}" opacity=".85"/></svg>`;
 }
 
 function relativeAssetUrl(fromFilePath, targetPath) {
@@ -341,12 +392,23 @@ function gameAssetBundle(game, entries, sourceLicenseEntry, readmeEntry, index) 
   const entryPath = game.sourceRoot ? game.entry.path.slice(`${game.sourceRoot}/`.length) : game.entry.path;
   if (sourceLicenseEntry) assets.push({ path: "SOURCE-LICENSE.txt", content: sourceLicenseEntry.content });
   const metadata = gameMetadata(game, index);
-  assets.push({ path: "thumbnail.svg", content: new TextEncoder().encode(metadata.thumbnail) });
+  const thumbnailImage = findThumbnailAsset(entries, game.entry.path, game.title);
+  let thumbnailPath = null;
+  if (thumbnailImage) {
+    thumbnailPath = game.sourceRoot ? thumbnailImage.path.slice(`${game.sourceRoot}/`.length) : thumbnailImage.path;
+    if (!assets.some((asset) => asset.path === thumbnailPath) && assets.length < MAX_FILES) {
+      assets.push({ path: thumbnailPath, content: thumbnailImage.content });
+    }
+  } else if (assets.length < MAX_FILES) {
+    thumbnailPath = "thumbnail.svg";
+    assets.push({ path: thumbnailPath, content: new TextEncoder().encode(metadata.thumbnail) });
+  }
   const licenseText = sourceLicenseEntry ? new TextDecoder().decode(sourceLicenseEntry.content) : "";
   const readmeText = readmeEntry ? new TextDecoder().decode(readmeEntry.content) : "";
   return {
     ...game,
     entryPath,
+    thumbnailPath,
     assets,
     metadata,
     sourceLicense: sourceLicenseFor(licenseText, readmeText),
@@ -371,9 +433,9 @@ async function uploadCollectionGame(game, uploadedPaths) {
     uploadedPaths.push(saved.pathname);
     assetPaths.push(saved.pathname);
     if (asset.path === game.entryPath) entryUrl = saved.url;
-    if (asset.path === "thumbnail.svg") thumbnailUrl = saved.url;
+    if (asset.path === game.thumbnailPath) thumbnailUrl = gameFileUrl(uploadId, asset.path);
   }
-  if (!entryUrl || !thumbnailUrl) throw new Error("A game entry or thumbnail upload failed");
+  if (!entryUrl) throw new Error("A game entry upload failed");
   return { ...game, uploadId, storagePrefix, assetPaths, entryUrl, thumbnailUrl };
 }
 
@@ -422,10 +484,20 @@ router.post("/process", optionalAuth, requireRole("ADMIN"), async (req, res) => 
     }
     const indexEntry = entries.find(({ path }) => path.toLowerCase() === "index.html");
     if (!indexEntry) throw new HttpError(422, "The ZIP does not include index.html.", "GAME_ENTRY_NOT_FOUND");
+    const gameTitle = displayTitle(indexEntry, "");
+    const gameSubject = subjectForGame(gameTitle, indexEntry).en;
+    const thumbnailImage = findThumbnailAsset(entries, indexEntry.path, gameTitle);
+    let thumbnailPath = thumbnailImage?.path || null;
+    if (!thumbnailImage && entries.length < MAX_FILES) {
+      thumbnailPath = "thumbnail.svg";
+      while (entries.some((entry) => entry.path === thumbnailPath)) thumbnailPath = `_${thumbnailPath}`;
+      entries.push({ path: thumbnailPath, content: new TextEncoder().encode(makeThumbnail(gameTitle, gameSubject)) });
+    }
 
     let cursor = 0;
     let failure;
     let entryUrl = "";
+    let thumbnailUrl = "";
     const workers = Array.from({ length: Math.min(4, entries.length) }, async () => {
       while (!failure) {
         const index = cursor++;
@@ -440,6 +512,7 @@ router.post("/process", optionalAuth, requireRole("ADMIN"), async (req, res) => 
           });
           uploadedPaths.push(saved.pathname);
           if (entry === indexEntry) entryUrl = saved.url;
+          if (entry.path === thumbnailPath) thumbnailUrl = gameFileUrl(uploadId, entry.path);
         } catch (error) {
           failure = error;
           return;
@@ -453,6 +526,7 @@ router.post("/process", optionalAuth, requireRole("ADMIN"), async (req, res) => 
     res.status(201).json({
       entryUrl,
       playUrl: gameFileUrl(uploadId, indexEntry.path),
+      thumbnailUrl: thumbnailUrl || null,
       uploadId,
       storagePrefix,
       assetPaths: uploadedPaths,

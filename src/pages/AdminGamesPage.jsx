@@ -313,6 +313,7 @@ function AddGameModal({ t, initialItem, onClose, onSaved }) {
             subject: subjects.en.trim(),
             subjectTranslations: Object.fromEntries(Object.entries(subjects).map(([code, value]) => [code, value.trim()])),
             entryUrl: processed.entryUrl,
+            thumbnailUrl: processed.thumbnailUrl,
             uploadId: processed.uploadId,
             storagePrefix: processed.storagePrefix,
             assetPaths: processed.assetPaths,
@@ -426,6 +427,7 @@ function AddGameModal({ t, initialItem, onClose, onSaved }) {
         ) : (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-800"><span className="inline-flex items-center gap-2 font-semibold"><Check size={17} />{t("zipValidated")}</span><span>{processed.fileCount} {t("extractedFiles")}</span></div>
+            {processed.thumbnailUrl && <div className="flex items-center gap-4 rounded-xl border border-[#e9e5f0] bg-[#fbfaff] p-3"><img src={processed.thumbnailUrl} alt={titles[language] || titles.en || t("previewTitle")} className="aspect-video w-36 rounded-lg object-cover" /><div><p className="m-0 text-sm font-bold text-[#3c3551]">{t("automaticThumbnail")}</p><p className="mb-0 mt-1 text-xs leading-5 text-[#777087]">{t("automaticThumbnailHint")}</p></div></div>}
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
               <div className="space-y-4">
                 <div className="rounded-xl border border-[#ebe7f1] bg-[#fbfaff] p-4">
