@@ -1,0 +1,1 @@
+window.GAME_CONFIG={"title": "Build a Mosque", "type": "build", "description": "Place the mosque parts in the right spots to finish your building.", "emoji": "🕌", "items": ["Foundation", "Walls", "Dome", "Minaret", "Door"]};
