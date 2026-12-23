@@ -347,7 +347,7 @@ export function StudentGame() {
         src={embedUrl}
         onLoad={() => { setFrameLoading(false); setFrameError(false); }}
         onError={() => { setFrameLoading(false); setFrameError(true); }}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups"
+        sandbox={isExternal ? "allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups" : "allow-scripts allow-forms allow-pointer-lock allow-popups"}
         allow="fullscreen; gamepad; autoplay"
         allowFullScreen
         referrerPolicy="no-referrer"

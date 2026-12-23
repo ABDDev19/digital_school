@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { isApprovedGameEmbed } from "../lib/game-security.js";
+import { gamePlayerUrl } from "../lib/game-files.js";
 
 const router = Router();
 const languageMap = { en: "EN", fa: "FA", ps: "PS" };
@@ -19,12 +20,13 @@ function toPublicItem(item, language = "en") {
   const subjectTranslations = data?.subjectTranslations && typeof data.subjectTranslations === "object" ? data.subjectTranslations : {};
   const subject = subjectTranslations[language] || data?.subject || data?.category || "";
   const isExternalGame = item.type === "GAME" && data?.accessType === "EXTERNAL_LINK";
-  const originalUrl = data?.originalUrl || data?.entryUrl || null;
+  const entryUrl = item.type === "GAME" ? gamePlayerUrl(data) : data?.entryUrl || null;
+  const originalUrl = data?.originalUrl || entryUrl;
   const playingMethod = data?.playingMethod || (isExternalGame ? "EXTERNAL" : "EMBEDDED");
   const embeddingPermissionStatus = data?.embeddingPermissionStatus || "UNKNOWN";
   const approvedEmbedUrl = isExternalGame
     ? (isApprovedGameEmbed(originalUrl, data?.embedUrl, embeddingPermissionStatus) ? data.embedUrl : null)
-    : (data?.entryUrl || null);
+    : entryUrl;
   return {
     ...visible,
     ...(item.type === "GAME" ? {
@@ -33,7 +35,7 @@ function toPublicItem(item, language = "en") {
         category: subject,
         grade: data?.grade || "All grades",
         durationMinutes: data?.durationMinutes || null,
-        entryUrl: data?.entryUrl || (isExternalGame ? originalUrl : null),
+        entryUrl: entryUrl || (isExternalGame ? originalUrl : null),
         accessType: data?.accessType || "ZIP_GAME",
         provider: data?.provider || null,
         language: data?.language || "en",

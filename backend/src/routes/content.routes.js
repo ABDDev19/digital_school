@@ -6,6 +6,7 @@ import { HttpError } from "../lib/errors.js";
 import { optionalAuth, requireRole } from "../middleware/auth.js";
 import { starterGames } from "../data/starter-games.js";
 import { isApprovedGameEmbed, isSecureGameUrl } from "../lib/game-security.js";
+import { gamePlayerUrl } from "../lib/game-files.js";
 
 const router = Router();
 const contentTypeSchema = z.enum(["PAGE", "SITE_SECTION", "SUBJECT", "CHAPTER", "LESSON", "QUIZ", "GAME"]);
@@ -168,7 +169,14 @@ router.get("/", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) =
     prisma.contentItem.count({ where }),
   ]);
 
-  res.json({ items, page: query.page, limit: query.limit, total });
+  res.json({
+    items: items.map((item) => item.type === "GAME" && item.data?.accessType === "ZIP_GAME"
+      ? { ...item, data: { ...item.data, playUrl: gamePlayerUrl(item.data) } }
+      : item),
+    page: query.page,
+    limit: query.limit,
+    total,
+  });
 });
 
 router.post("/starter-games", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) => {

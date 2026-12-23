@@ -11,6 +11,7 @@ import analyticsRouter from "./routes/analytics.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import contentRouter from "./routes/content.routes.js";
 import gamesRouter from "./routes/games.routes.js";
+import gameFilesRouter from "./routes/game-files.routes.js";
 import libraryRouter from "./routes/library.routes.js";
 import publicRouter from "./routes/public.routes.js";
 
@@ -23,6 +24,12 @@ const allowedOrigins = (process.env.FRONTEND_ORIGINS || "http://localhost:5173")
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(helmet());
+app.use("/api/game-files", rateLimit({
+  windowMs: 60 * 1000,
+  limit: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+}), gameFilesRouter);
 app.use(cors({
   origin(origin, callback) {
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);

@@ -5,6 +5,7 @@ import { unzipSync } from "fflate";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/errors.js";
+import { gameFileUrl } from "../lib/game-files.js";
 import { optionalAuth, requireRole } from "../middleware/auth.js";
 
 const router = Router();
@@ -449,7 +450,14 @@ router.post("/process", optionalAuth, requireRole("ADMIN"), async (req, res) => 
     if (failure) throw failure;
     await del(archivePath);
     if (!entryUrl) throw new Error("Game entry upload failed");
-    res.status(201).json({ entryUrl, uploadId, storagePrefix, assetPaths: uploadedPaths, fileCount: uploadedPaths.length });
+    res.status(201).json({
+      entryUrl,
+      playUrl: gameFileUrl(uploadId, indexEntry.path),
+      uploadId,
+      storagePrefix,
+      assetPaths: uploadedPaths,
+      fileCount: uploadedPaths.length,
+    });
   } catch (error) {
     if (uploadedPaths.length) await del(uploadedPaths).catch(() => {});
     await del(archivePath).catch(() => {});
