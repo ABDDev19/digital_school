@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, BookOpen, Calculator, ChevronRight, FlaskConical, Gamepad2, Globe2, Maximize2, Minimize2, Monitor } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Calculator, CheckCircle2, ChevronRight, FlaskConical, Gamepad2, Globe2, Loader2, Maximize2, Minimize2, Monitor, RotateCcw } from "lucide-react";
 import { useApp } from "../context/AppContext.jsx";
 import AcademyLoader from "../components/AcademyLoader.jsx";
 import { usePublicContent, usePublicContentItem } from "../lib/usePublicContent.js";
@@ -246,13 +246,17 @@ export function StudentGame() {
   const playerRef = useRef(null);
   const [frameLoading, setFrameLoading] = useState(true);
   const [frameError, setFrameError] = useState(false);
+  const [frameAttempt, setFrameAttempt] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
+
   useEffect(() => {
     setFrameLoading(true);
     setFrameError(false);
+    setFrameAttempt(0);
     setFullscreenError(false);
   }, [gameSlug]);
+
   useEffect(() => {
     if (!frameLoading) return undefined;
     const timeout = window.setTimeout(() => {
@@ -260,9 +264,10 @@ export function StudentGame() {
       setFrameError(true);
     }, 15000);
     return () => window.clearTimeout(timeout);
-  }, [frameLoading, gameSlug]);
+  }, [frameLoading, frameAttempt, gameSlug]);
+
   useEffect(() => {
-    const updateFullscreen = () => setIsFullscreen(!!document.fullscreenElement && (document.fullscreenElement === playerRef.current || playerRef.current?.contains(document.fullscreenElement)));
+    const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === playerRef.current);
     document.addEventListener("fullscreenchange", updateFullscreen);
     return () => document.removeEventListener("fullscreenchange", updateFullscreen);
   }, []);
@@ -270,15 +275,22 @@ export function StudentGame() {
   const toggleFullscreen = async () => {
     setFullscreenError(false);
     try {
-      if (document.fullscreenElement && playerRef.current?.contains(document.fullscreenElement)) await document.exitFullscreen();
+      if (document.fullscreenElement === playerRef.current) await document.exitFullscreen();
       else await playerRef.current?.requestFullscreen();
     } catch {
       setFullscreenError(true);
     }
   };
 
+  const retryGame = () => {
+    setFrameError(false);
+    setFrameLoading(true);
+    setFrameAttempt((attempt) => attempt + 1);
+  };
+
   if (loading) return <div className="mx-auto max-w-6xl px-4 py-8 sm:px-7"><LoadingState language={language} /></div>;
   if (!item || item.type !== "GAME" || !item.game?.entryUrl) return <Navigate to="/student/games" replace />;
+
   const isExternal = item.game.accessType === "EXTERNAL_LINK";
   const originalUrl = isExternal ? (item.game.originalUrl || item.game.entryUrl) : item.game.entryUrl;
   const embedUrl = isExternal ? item.game.embedUrl : item.game.entryUrl;
@@ -288,33 +300,61 @@ export function StudentGame() {
   let sourceWebsite = "";
   try { sourceWebsite = new URL(originalUrl).hostname; } catch { sourceWebsite = item.game.provider || ""; }
 
-  if (isExternal && !canEmbed) return <div className="mx-auto max-w-4xl space-y-4 px-4 py-5 sm:px-7 sm:py-7">
-    <Link to="/student/games" className="inline-flex items-center gap-2 text-sm font-semibold text-[#087f83]"><ArrowLeft size={16} />{gameText(language, "viewAllGames")}</Link>
-    <section className="overflow-hidden rounded-2xl border border-[#d9eeeb] bg-white shadow-sm">
-      <div className="grid justify-items-center px-6 py-9 text-center sm:px-10 sm:py-12">
-        <span className="grid size-16 place-items-center rounded-2xl bg-[#eaf6f2] text-[#087f83]"><Globe2 size={30} /></span>
-        <span className="mt-4 rounded-full bg-[#fff4d7] px-3 py-1 text-[10px] font-bold text-[#8c6816]">{gameText(language, "externalEnglish")}</span>
-        <h1 className="mb-0 mt-3 text-2xl font-extrabold text-[#294447]">{titleOf(item)}</h1>
-        {(item.game.subject || item.game.category) && <p className="mb-0 mt-2 text-sm font-semibold text-[#647879]">{item.game.subject || item.game.category} · {gradeOf(item)}</p>}
-        {sourceWebsite && <p className="mb-0 mt-2 text-xs text-[#8b9999]">{gameText(language, "sourceWebsite")}: {sourceWebsite}</p>}
-        {summaryOf(item) && <p className="mb-0 mt-4 max-w-xl text-sm text-[#718283]">{summaryOf(item)}</p>}
-        <div className="mt-6 max-w-xl rounded-xl border border-[#efdca9] bg-[#fff8e5] px-4 py-3 text-start text-xs leading-5 text-[#6f5d30]">{item.game.embeddingPermissionStatus === "BLOCKED" ? gameText(language, "embeddingBlocked") : item.game.embeddingPermissionStatus === "ALLOWED" ? gameText(language, "embedNeedsApproval") : gameText(language, "embeddingNotVerified")}</div>
-        <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#087f83] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#096d72]">{gameText(language, "openOriginalGame")}<ArrowRight size={16} /></a>
-      </div>
+  if (isExternal && !canEmbed) return <div className="student-game-external-screen">
+    <Link to="/student/games" className="student-game-back"><ArrowLeft size={17} />{gameText(language, "viewAllGames")}</Link>
+    <section className="student-game-external-card">
+      <span className="student-game-external-icon"><Globe2 size={30} /></span>
+      <span className="student-game-external-label">{gameText(language, "externalEnglish")}</span>
+      <h1>{titleOf(item)}</h1>
+      {(item.game.subject || item.game.category) && <p>{item.game.subject || item.game.category} · {gradeOf(item)}</p>}
+      {sourceWebsite && <p>{gameText(language, "sourceWebsite")}: {sourceWebsite}</p>}
+      {summaryOf(item) && <p className="student-game-external-summary">{summaryOf(item)}</p>}
+      <div className="student-game-external-note">{item.game.embeddingPermissionStatus === "BLOCKED" ? gameText(language, "embeddingBlocked") : item.game.embeddingPermissionStatus === "ALLOWED" ? gameText(language, "embedNeedsApproval") : gameText(language, "embeddingNotVerified")}</div>
+      <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="student-game-action-primary">{gameText(language, "openOriginalGame")}<ArrowRight size={16} /></a>
     </section>
   </div>;
-  return <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-7 sm:py-7">
-    <Link to="/student/games" className="inline-flex items-center gap-2 text-sm font-semibold text-[#514483]"><ArrowLeft size={16} />{gameText(language, "viewAllGames")}</Link>
-    <section className="overflow-hidden rounded-xl border border-[#e6e3dc] bg-white">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#ece9e3] p-4 sm:p-5"><div><p className="m-0 text-xs font-semibold uppercase tracking-wide text-[#817b72]">{item.game.subject || item.game.category || gameText(language, "schoolGame")} · {gradeOf(item)}</p><h1 className="mb-0 mt-1 text-2xl font-bold text-[#302d28]">{titleOf(item)}</h1>{sourceWebsite && <p className="mb-0 mt-1 text-xs text-[#817b72]">{gameText(language, "sourceWebsite")}: {sourceWebsite}</p>}{summaryOf(item) && <p className="mb-0 mt-2 text-sm text-[#706a61]">{summaryOf(item)}</p>}</div><div className="flex flex-wrap gap-2"><a href={originalUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-[#dedbd4] px-3 py-2 text-xs font-semibold text-[#514483] hover:bg-[#faf9f6]">{gameText(language, "openOriginalGame")} ↗</a><button type="button" onClick={() => void toggleFullscreen()} className="inline-flex items-center gap-2 rounded-lg border border-[#dedbd4] px-3 py-2 text-xs font-semibold text-[#514483] hover:bg-[#faf9f6]">{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}{isFullscreen ? gameText(language, "exitFullscreen") : gameText(language, "fullscreen")}</button></div></header>
-      <div ref={playerRef} className={`relative bg-[#101313] ${isFullscreen ? "h-screen w-screen p-0" : "p-2 sm:p-4"}`}>
-        {isFullscreen && <button type="button" onClick={() => void toggleFullscreen()} className="absolute right-4 top-4 z-30 inline-flex items-center gap-2 rounded-lg bg-black/70 px-3 py-2 text-xs font-bold text-white hover:bg-black/85"><Minimize2 size={14} />{gameText(language, "exitFullscreen")}</button>}
-        {frameLoading && <div role="status" className="absolute inset-2 z-10 grid place-items-center rounded-lg bg-[#f5f4f0] text-sm font-semibold text-[#5e6868] sm:inset-4">{gameText(language, "iframeLoading")}</div>}
-        {frameError && <div role="alert" className="absolute inset-2 z-20 grid place-items-center rounded-lg bg-[#fff8e5]/95 p-6 text-center text-sm font-semibold text-[#6f5d30] sm:inset-4">{gameText(language, "iframeUnavailable")}</div>}
-        <iframe key={embedUrl} title={titleOf(item)} src={embedUrl} onLoad={() => setFrameLoading(false)} onError={() => { setFrameLoading(false); setFrameError(true); }} sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups" allow="fullscreen; gamepad; autoplay" allowFullScreen referrerPolicy="no-referrer" className={isFullscreen ? "h-screen min-h-screen w-screen rounded-none border-0 bg-white" : "h-[min(72vh,760px)] min-h-[420px] w-full rounded-lg border-0 bg-white"} />
+
+  return <div ref={playerRef} className="student-game-player-screen" role="region" aria-label={titleOf(item)}>
+    <header className="student-game-player-topbar">
+      <Link to="/student/games" className="student-game-back"><ArrowLeft size={17} /><span>{gameText(language, "viewAllGames")}</span></Link>
+      <div className="student-game-player-title">
+        <h1 title={titleOf(item)}>{titleOf(item)}</h1>
+        <div className={frameLoading ? "student-game-player-status is-loading" : frameError ? "student-game-player-status has-error" : "student-game-player-status is-ready"} role="status" aria-live="polite">
+          {frameLoading ? <><Loader2 size={14} className="student-game-spin" />{gameText(language, "iframeLoading")}</> : frameError ? gameText(language, "iframeUnavailable") : <><CheckCircle2 size={14} />{gameText(language, "gamePageLoaded")}</>}
+        </div>
       </div>
-      {fullscreenError && <p role="alert" className="m-0 rounded-lg bg-amber-50 px-4 py-3 text-xs text-amber-900">{gameText(language, "fullscreenUnavailable")}</p>}
-      <p className="m-0 border-t border-[#ece9e3] bg-[#fffaf0] px-4 py-3 text-xs leading-5 text-[#6f5d30]">{gameText(language, "embedFallbackNotice")}</p>
-    </section>
+      <div className="student-game-player-actions">
+        <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="student-game-action"><span>{gameText(language, "openOriginalGame")}</span><ArrowRight size={15} /></a>
+        <button type="button" onClick={() => void toggleFullscreen()} className="student-game-action">
+          {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          <span>{isFullscreen ? gameText(language, "exitFullscreen") : gameText(language, "fullscreen")}</span>
+        </button>
+      </div>
+    </header>
+
+    <div className="student-game-player-stage">
+      {frameLoading && <div role="status" className="student-game-player-loading"><Loader2 size={34} className="student-game-spin" /><span>{gameText(language, "iframeLoading")}</span></div>}
+      {frameError && <div role="alert" className="student-game-player-error">
+        <span>{gameText(language, "iframeUnavailable")}</span>
+        <div className="student-game-player-error-actions">
+          <button type="button" onClick={retryGame} className="student-game-action-primary"><RotateCcw size={15} />{gameText(language, "retryGame")}</button>
+          <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="student-game-action">{gameText(language, "openOriginalGame")}<ArrowRight size={15} /></a>
+        </div>
+      </div>}
+      <iframe
+        key={embedUrl + "-" + frameAttempt}
+        title={titleOf(item)}
+        src={embedUrl}
+        onLoad={() => { setFrameLoading(false); setFrameError(false); }}
+        onError={() => { setFrameLoading(false); setFrameError(true); }}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups"
+        allow="fullscreen; gamepad; autoplay"
+        allowFullScreen
+        referrerPolicy="no-referrer"
+        className="student-game-player-iframe"
+      />
+    </div>
+
+    {fullscreenError && <p role="alert" className="student-game-player-toast">{gameText(language, "fullscreenUnavailable")}</p>}
   </div>;
 }
