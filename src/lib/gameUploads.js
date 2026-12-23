@@ -1,4 +1,4 @@
-﻿import { uploadPresigned } from "@vercel/blob/client";
+import { upload } from "@vercel/blob/client";
 import { API_BASE_URL, apiRequest } from "./api.js";
 
 const MAX_ZIP_BYTES = 50 * 1024 * 1024;
@@ -11,7 +11,7 @@ export async function uploadGameZip(file, onProgress) {
   const uploadId = crypto.randomUUID();
   const archivePath = `game-archives/${uploadId}/archive.zip`;
   try {
-    await uploadPresigned(archivePath, file, {
+    await upload(archivePath, file, {
       access: "public",
       handleUploadUrl: `${API_BASE_URL}/api/admin/games/archive-upload`,
       clientPayload: JSON.stringify({ uploadId }),
@@ -38,7 +38,7 @@ export async function importGameCollection(file, onProgress) {
   const uploadId = crypto.randomUUID();
   const archivePath = `game-archives/${uploadId}/archive.zip`;
   try {
-    await uploadPresigned(archivePath, file, {
+    await upload(archivePath, file, {
       access: "public",
       handleUploadUrl: `${API_BASE_URL}/api/admin/games/archive-upload`,
       clientPayload: JSON.stringify({ uploadId }),

@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { del, get, issueSignedToken, list, put } from "@vercel/blob";
-import { handleUploadPresigned } from "@vercel/blob/client";
+import { del, get, list, put } from "@vercel/blob";
+import { handleUpload } from "@vercel/blob/client";
 import { unzipSync } from "fflate";
 import { z } from "zod";
 import { prisma } from "../db.js";
@@ -378,26 +378,21 @@ async function uploadCollectionGame(game, uploadedPaths) {
 
 router.post("/archive-upload", optionalAuth, requireRole("ADMIN"), async (req, res) => {
   if (!storageIsConfigured()) throw new HttpError(503, "Game storage is not connected yet.", "STORAGE_NOT_CONFIGURED");
-  const request = new Request(new URL(req.originalUrl, `${req.protocol}://${req.get("host")}`), {
-    method: req.method,
-    headers: req.headers,
-    body: JSON.stringify(req.body),
-  });
-  const response = await handleUploadPresigned({
+  const response = await handleUpload({
     body: req.body,
-    request,
-    getSignedToken: async (pathname, clientPayload) => {
+    request: req,
+    onBeforeGenerateToken: async (pathname, clientPayload) => {
       let payload;
       try { payload = archiveUploadSchema.parse(JSON.parse(clientPayload || "{}")); }
       catch { throw new HttpError(400, "The game upload request is invalid.", "INVALID_GAME_UPLOAD"); }
-      const archivePath = `game-archives/${payload.uploadId}/archive.zip`;
+      const archivePath = "game-archives/" + payload.uploadId + "/archive.zip";
       if (pathname.replace(/^\/+/, "") !== archivePath) throw new HttpError(400, "The game archive path is invalid.", "INVALID_GAME_PATH");
-      const maximumSizeInBytes = MAX_ZIP_BYTES;
-      const validUntil = Date.now() + 15 * 60 * 1000;
-      const token = await issueSignedToken({ pathname: archivePath, operations: ["put"], allowedContentTypes: ["application/zip"], maximumSizeInBytes, validUntil });
       return {
-        token,
-        urlOptions: { access: "public", allowedContentTypes: ["application/zip"], maximumSizeInBytes, addRandomSuffix: false, allowOverwrite: false, validUntil },
+        allowedContentTypes: ["application/zip"],
+        maximumSizeInBytes: MAX_ZIP_BYTES,
+        addRandomSuffix: false,
+        allowOverwrite: false,
+        validUntil: Date.now() + 15 * 60 * 1000,
       };
     },
   });
