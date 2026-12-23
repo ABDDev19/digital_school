@@ -63,12 +63,14 @@ router.get(/^\/([0-9a-f-]{36})\/(.+)$/i, async (req, res) => {
   if (!result || result.statusCode !== 200) throw new HttpError(404, "The game file was not found.", "GAME_FILE_NOT_FOUND");
 
   const filename = assetPath.split("/").at(-1).replace(/[^a-zA-Z0-9._-]/g, "_");
-  res.status(200).set({
+  const headers = {
     "Content-Type": result.blob.contentType,
     "Content-Disposition": 'inline; filename="' + filename + '"',
-    "Content-Length": String(result.blob.size),
     "Content-Security-Policy": gameContentSecurityPolicy,
-  });
+  };
+  const contentLength = Number(result.blob.size);
+  if (Number.isSafeInteger(contentLength) && contentLength > 0) headers["Content-Length"] = String(contentLength);
+  res.status(200).set(headers);
   if (req.method === "HEAD") {
     await result.stream.cancel().catch(() => {});
     return res.end();
