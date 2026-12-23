@@ -171,7 +171,7 @@ function subjectForGame(title, entry) {
 }
 
 function findThumbnailAsset(entries, entryPath, title) {
-  const imageExtensions = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
+  const imageExtensions = new Set(["png", "jpg", "jpeg", "webp", "gif", "svg"]);
   const directory = entryPath.includes("/") ? entryPath.slice(0, entryPath.lastIndexOf("/") + 1) : "";
   const titleWords = (title || "").toLowerCase().normalize("NFKD").match(/[a-z0-9]+/g) || [];
   const candidates = entries.filter(({ path }) => {
@@ -190,6 +190,77 @@ function findThumbnailAsset(entries, entryPath, title) {
     return (explicitThumbnail ? 100 : 0) + matchingTitleWords * 12 + sizeBonus - spritePenalty;
   };
   return candidates.sort((left, right) => score(right) - score(left))[0];
+}
+
+function isReusableCommonsLicense(value) {
+  return /public\s*domain|\bcc0\b|\bpdm\b|pd[- ](?:self|old|art|us|mark)/i.test(value || "");
+}
+
+async function findRelatedCommonsThumbnail(title, subject) {
+  const terms = [title, subject, "illustration"].filter(Boolean).join(" ").slice(0, 180);
+  const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
+  endpoint.search = new URLSearchParams({
+    action: "query",
+    generator: "search",
+    gsrsearch: terms,
+    gsrnamespace: "6",
+    gsrlimit: "12",
+    prop: "imageinfo",
+    iiprop: "url|size|extmetadata",
+    iiurlwidth: "960",
+    format: "json",
+    formatversion: "2",
+  }).toString();
+
+  try {
+    const response = await fetch(endpoint, {
+      headers: { Accept: "application/json", "User-Agent": "LittleAcademyGameThumbnails/1.0 (https://digital-school.vercel.app)" },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const candidates = (payload?.query?.pages || []).map((page) => {
+      const info = page.imageinfo?.[0];
+      const metadata = info?.extmetadata || {};
+      const license = metadata.LicenseShortName?.value || metadata.UsageTerms?.value || "";
+      if (!info?.thumburl || !isReusableCommonsLicense(license)) return null;
+      let url;
+      try { url = new URL(info.thumburl); } catch { return null; }
+      if (url.protocol !== "https:" || url.hostname !== "upload.wikimedia.org") return null;
+      const width = Number(info.thumbwidth || info.width || 0);
+      const height = Number(info.thumbheight || info.height || 0);
+      const ratio = width / Math.max(height, 1);
+      if (width < 480 || height < 270 || ratio < 1.1 || ratio > 2.25) return null;
+      const titleMatch = title.toLowerCase().split(/\W+/).filter((word) => word.length > 2)
+        .filter((word) => page.title?.toLowerCase().includes(word)).length;
+      const ratioScore = Math.max(0, 20 - Math.abs(ratio - 16 / 9) * 24);
+      return { page, info, url, width, height, score: titleMatch * 40 + ratioScore + Math.min(20, Math.log2(width * height) / 2) };
+    }).filter(Boolean).sort((a, b) => b.score - a.score);
+    const selected = candidates[0];
+    if (!selected) return null;
+
+    const imageResponse = await fetch(selected.url, {
+      headers: { "User-Agent": "LittleAcademyGameThumbnails/1.0 (https://digital-school.vercel.app)" },
+      signal: AbortSignal.timeout(6500),
+    });
+    if (!imageResponse.ok) return null;
+    const contentType = imageResponse.headers.get("content-type")?.split(";")[0].toLowerCase();
+    const extensionByType = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+    const extension = extensionByType[contentType];
+    if (!extension) return null;
+    const declaredLength = Number(imageResponse.headers.get("content-length") || 0);
+    if (declaredLength > 4 * 1024 * 1024) return null;
+    const content = new Uint8Array(await imageResponse.arrayBuffer());
+    if (!content.byteLength || content.byteLength > 4 * 1024 * 1024) return null;
+    return {
+      path: `thumbnail-commons.${extension}`,
+      content,
+      contentType,
+      sourceUrl: selected.info.descriptionurl || selected.page.canonicalurl || null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function makeThumbnail(title, subject, index = 0) {
@@ -387,12 +458,17 @@ function sourceAttributionFor(sourceName, licenseText) {
   return copyright ? `${sourceName}: ${copyright}` : sourceName;
 }
 
-function gameAssetBundle(game, entries, sourceLicenseEntry, readmeEntry, index) {
+async function gameAssetBundle(game, entries, sourceLicenseEntry, readmeEntry, index) {
   const assets = getGameAssets(game.entry, game.sourceRoot, entries);
   const entryPath = game.sourceRoot ? game.entry.path.slice(`${game.sourceRoot}/`.length) : game.entry.path;
   if (sourceLicenseEntry) assets.push({ path: "SOURCE-LICENSE.txt", content: sourceLicenseEntry.content });
   const metadata = gameMetadata(game, index);
-  const thumbnailImage = findThumbnailAsset(entries, game.entry.path, game.title);
+  let thumbnailImage = findThumbnailAsset(entries, game.entry.path, game.title);
+  let thumbnailSourceUrl = null;
+  if (!thumbnailImage) {
+    thumbnailImage = await findRelatedCommonsThumbnail(game.title, metadata.subjects.en);
+    thumbnailSourceUrl = thumbnailImage?.sourceUrl || null;
+  }
   let thumbnailPath = null;
   if (thumbnailImage) {
     thumbnailPath = game.sourceRoot ? thumbnailImage.path.slice(`${game.sourceRoot}/`.length) : thumbnailImage.path;
@@ -409,6 +485,7 @@ function gameAssetBundle(game, entries, sourceLicenseEntry, readmeEntry, index) 
     ...game,
     entryPath,
     thumbnailPath,
+    thumbnailSourceUrl,
     assets,
     metadata,
     sourceLicense: sourceLicenseFor(licenseText, readmeText),
@@ -486,7 +563,13 @@ router.post("/process", optionalAuth, requireRole("ADMIN"), async (req, res) => 
     if (!indexEntry) throw new HttpError(422, "The ZIP does not include index.html.", "GAME_ENTRY_NOT_FOUND");
     const gameTitle = displayTitle(indexEntry, "");
     const gameSubject = subjectForGame(gameTitle, indexEntry).en;
-    const thumbnailImage = findThumbnailAsset(entries, indexEntry.path, gameTitle);
+    let thumbnailImage = findThumbnailAsset(entries, indexEntry.path, gameTitle);
+    let thumbnailSourceUrl = null;
+    if (!thumbnailImage) {
+      thumbnailImage = await findRelatedCommonsThumbnail(gameTitle, gameSubject);
+      thumbnailSourceUrl = thumbnailImage?.sourceUrl || null;
+      if (thumbnailImage) entries.push({ path: thumbnailImage.path, content: thumbnailImage.content });
+    }
     let thumbnailPath = thumbnailImage?.path || null;
     if (!thumbnailImage && entries.length < MAX_FILES) {
       thumbnailPath = "thumbnail.svg";
@@ -527,6 +610,7 @@ router.post("/process", optionalAuth, requireRole("ADMIN"), async (req, res) => 
       entryUrl,
       playUrl: gameFileUrl(uploadId, indexEntry.path),
       thumbnailUrl: thumbnailUrl || null,
+      thumbnailSourceUrl,
       uploadId,
       storagePrefix,
       assetPaths: uploadedPaths,
@@ -584,7 +668,12 @@ router.post("/import-collection", optionalAuth, requireRole("ADMIN"), async (req
       const base = path.split("/").at(-1).toLowerCase();
       return path.startsWith(sourcePrefix) && /^readme(?:\.[a-z0-9]+)?$/i.test(base);
     }) || null;
-    const bundled = pending.map((game, index) => gameAssetBundle(game, entries, sourceLicenseEntry, readmeEntry, index));
+    const bundled = [];
+    for (let offset = 0; offset < pending.length; offset += 4) {
+      const batch = await Promise.all(pending.slice(offset, offset + 4)
+        .map((game, index) => gameAssetBundle(game, entries, sourceLicenseEntry, readmeEntry, offset + index)));
+      bundled.push(...batch);
+    }
     let cursor = 0;
     let failure;
     const uploadedGames = [];
@@ -620,6 +709,7 @@ router.post("/import-collection", optionalAuth, requireRole("ADMIN"), async (req
               assetPaths: game.assetPaths,
               fileCount: game.assetPaths.length,
               thumbnailUrl: game.thumbnailUrl,
+              thumbnailSourceUrl: game.thumbnailSourceUrl,
               grade: "All grades",
               durationMinutes: 5,
               subject: game.metadata.subjects.en,
