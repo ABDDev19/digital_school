@@ -3,6 +3,17 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/db.js";
 
 async function main() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) {
+    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD before running the admin seed.");
+  }
+  if (password.length < 14) {
+    throw new Error("ADMIN_PASSWORD must be at least 14 characters long.");
+  }
+  const passwordHash = await bcrypt.hash(password, 12);
+  const adminName = process.env.ADMIN_NAME?.trim() || "Little Academy Administrator";
+
   const grades = await Promise.all(
     Array.from({ length: 12 }, (_, index) =>
       prisma.grade.upsert({
@@ -59,31 +70,24 @@ async function main() {
   });
   console.log("Added one unreviewed Grade 1 Pashto source candidate as a draft.");
 
-  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const password = process.env.ADMIN_PASSWORD;
-
-  if (!email || !password) {
-    console.log("Admin seed skipped. Set ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env.");
-    return;
-  }
-
-  if (password.length < 14) {
-    throw new Error("ADMIN_PASSWORD must be at least 14 characters long.");
-  }
-
-  const passwordHash = await bcrypt.hash(password, 12);
-  await prisma.user.upsert({
+  const admin = await prisma.user.upsert({
     where: { email },
-    update: {},
+    update: {
+      name: adminName,
+      passwordHash,
+      role: "ADMIN",
+      isActive: true,
+    },
     create: {
       email,
-      name: process.env.ADMIN_NAME?.trim() || "Little Academy Administrator",
+      name: adminName,
       passwordHash,
       role: "ADMIN",
     },
   });
+  await prisma.session.deleteMany({ where: { userId: admin.id } });
 
-  console.log(`Administrator is ready for ${email}.`);
+  console.log("Administrator password refreshed and existing sessions cleared.");
 }
 
 main()
