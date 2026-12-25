@@ -288,7 +288,7 @@ const sectionSeeds = {
 };
 
 export function AdminSectionPage({ section }) {
-  const { user } = useApp();
+  const { user, confirmAction } = useApp();
   const [records, setRecords] = useState(sectionSeeds[section] || []);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All status");
@@ -318,9 +318,9 @@ export function AdminSectionPage({ section }) {
     else setRecords((value) => [...value, record]);
     setModal(null);
   };
-  const remove = (index) => {
+  const remove = async (index) => {
     if (
-      window.confirm(`Remove “${filtered[index]?.title}” from this demo list?`)
+      await confirmAction(`Remove “${filtered[index]?.title}” from this demo list?`, { tone: "danger" })
     )
       setRecords((value) => value.filter((row) => row !== filtered[index]));
   };
@@ -647,6 +647,7 @@ function AdminRecordModal({ section, modal, onClose, onSave }) {
 }
 
 export function AdminQuizManager() {
+  const { confirmAction } = useApp();
   const [records, setRecords] = useState(
     sectionSeeds.quizzes.map((record, index) => ({
       ...record,
@@ -686,8 +687,8 @@ export function AdminQuizManager() {
       ]);
     setModal(null);
   };
-  const remove = (record) => {
-    if (window.confirm(`Remove “${record.title}” from this demo quiz list?`))
+  const remove = async (record) => {
+    if (await confirmAction(`Remove “${record.title}” from this demo quiz list?`, { tone: "danger" }))
       setRecords((value) => value.filter((item) => item.id !== record.id));
   };
 

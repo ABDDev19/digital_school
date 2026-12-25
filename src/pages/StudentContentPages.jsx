@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Calculator, CheckCircle2, ChevronRight, FlaskConical, Gamepad2, Globe2, Loader2, Maximize2, Minimize2, Monitor, RotateCcw } from "lucide-react";
-import { useApp } from "../context/AppContext.jsx";
+import { useApp, usePopupFeedback } from "../context/AppContext.jsx";
 import AcademyLoader from "../components/AcademyLoader.jsx";
 import { usePublicContent, usePublicContentItem } from "../lib/usePublicContent.js";
 import { gameText } from "../lib/gameCopy.js";
@@ -249,6 +249,7 @@ export function StudentGame() {
   const [frameAttempt, setFrameAttempt] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
+  usePopupFeedback(fullscreenError ? gameText(language, "fullscreenUnavailable") : "", "error");
 
   useEffect(() => {
     setFrameLoading(true);
@@ -333,7 +334,7 @@ export function StudentGame() {
     </header>
 
     <div className="student-game-player-stage">
-      {frameLoading && <div role="status" className="student-game-player-loading"><Loader2 size={34} className="student-game-spin" /><span>{gameText(language, "iframeLoading")}</span></div>}
+      {frameLoading && <div className="student-game-player-loading"><AcademyLoader variant="compact" label={gameText(language, "iframeLoading")} /></div>}
       {frameError && <div role="alert" className="student-game-player-error">
         <span>{gameText(language, "iframeUnavailable")}</span>
         <div className="student-game-player-error-actions">
@@ -355,6 +356,5 @@ export function StudentGame() {
       />
     </div>
 
-    {fullscreenError && <p role="alert" className="student-game-player-toast">{gameText(language, "fullscreenUnavailable")}</p>}
   </div>;
 }

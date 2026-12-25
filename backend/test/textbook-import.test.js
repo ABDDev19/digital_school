@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { isApprovedAfghanPdfUrl, textbookExternalSourceId, textbookSourcePath } from "../src/lib/textbook-import.js";
+import { alternateAfghanPdfUrl, isApprovedAfghanPdfUrl, textbookExternalSourceId, textbookSourcePath } from "../src/lib/textbook-import.js";
 import { bookTypeFor, gradeFromPath, languageFromPath, mergeRecords, parseHtml, parseMarkdown, subjectTitlesFor } from "../../scripts/build-afghan-textbooks-catalog.mjs";
 
 const pashtoSource = { id: "ministry-pashto", language: "ps", url: "https://moe.gov.af/index.php/ps/books", type: "html" };
@@ -52,6 +52,15 @@ test("source URL validation only accepts HTTPS PDF links from approved hosts", (
   assert.equal(isApprovedAfghanPdfUrl("https://example.com/book.pdf"), false);
   assert.equal(isApprovedAfghanPdfUrl("https://moe.gov.af/book.pdf.html"), false);
   assert.equal(isApprovedAfghanPdfUrl("https://moe.gov.af:8443/book.pdf"), false);
+  assert.equal(isApprovedAfghanPdfUrl("https://raw.githubusercontent.com/other/repo/main/book.pdf"), false);
+});
+
+test("alternate source URLs preserve the exact encoded file path", () => {
+  const ministry = "https://moe.gov.af/sites/default/files/2020-03/G1-Ps-Math.pdf";
+  const github = "https://raw.githubusercontent.com/LiaBooks/Afghan-CurriculumBooks/main/files/2020-03/G1-Ps-Math.pdf";
+  assert.equal(alternateAfghanPdfUrl(ministry), github);
+  assert.equal(alternateAfghanPdfUrl(github), ministry);
+  assert.equal(alternateAfghanPdfUrl("http://old.moe.gov.af/book.pdf"), null);
 });
 
 test("official and GitHub copies normalize to one stable external record id", () => {
@@ -71,6 +80,7 @@ test("generated catalog has unique IDs and explicit verification state", async (
   for (const book of data.books) {
     assert.ok(["verified", "broken", "pending"].includes(book.verification.status));
     if (book.importEligible) {
+      assert.equal(book.verification.status, "verified");
       assert.ok(isApprovedAfghanPdfUrl(book.pdfSourceUrl));
       assert.ok(["fa", "ps"].includes(book.language));
       assert.ok(Number.isInteger(book.grade) && book.grade >= 1 && book.grade <= 12);
@@ -79,4 +89,19 @@ test("generated catalog has unique IDs and explicit verification state", async (
       assert.ok(Object.keys(book.title).every((language) => ["en", "fa", "ps"].includes(language)));
     }
   }
+});
+
+test("every eligible catalog record and batch passes the actual API schema", async () => {
+  process.env.DATABASE_URL ||= "postgresql://postgres:postgres@127.0.0.1:5432/little_academy";
+  const { importedBookSchema, importBatchSchema } = await import("../src/routes/library.routes.js");
+  const catalog = JSON.parse(await readFile(fileURLToPath(new URL("../../data/afghan-textbooks.import.json", import.meta.url)), "utf8"));
+  const eligible = catalog.books.filter((book) => book.importEligible);
+  assert.ok(eligible.length > 0);
+  for (let start = 0; start < eligible.length; start += 50) {
+    const result = importBatchSchema.safeParse({ records: eligible.slice(start, start + 50) });
+    assert.equal(result.success, true, result.success ? undefined : JSON.stringify(result.error.issues.slice(0, 3)));
+  }
+  const sourceOnlyTitle = { ...eligible[0], title: { [eligible[0].language]: eligible[0].title[eligible[0].language] } };
+  assert.equal(importedBookSchema.safeParse(sourceOnlyTitle).success, true);
+  assert.equal(importedBookSchema.safeParse({ ...sourceOnlyTitle, verification: { ...sourceOnlyTitle.verification, status: "broken" } }).success, false);
 });

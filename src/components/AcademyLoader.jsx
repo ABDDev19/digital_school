@@ -1,25 +1,22 @@
-import MascotIllustration from "./MascotIllustration.jsx";
+import "./academy-feedback.css";
 
-export default function AcademyLoader({
-  label = "Loading Little Academy",
-  variant = "page",
-}) {
+export default function AcademyLoader({ label = "Loading Little Academy", variant = "page" }) {
   return (
-    <div
-      className={`academy-loader ${variant === "inline" ? "academy-loader-inline" : ""} ${variant === "compact" ? "academy-loader-compact" : ""}`}
-      role="status"
-      aria-label={label}>
-      <span className="academy-loader-stage" aria-hidden="true">
-        <span className="academy-loader-orbit academy-loader-orbit-back" />
-        <span className="academy-loader-orbit academy-loader-orbit-front" />
-        <span className="academy-loader-shadow" />
-        <span className="academy-loader-mark">
-          <MascotIllustration type="owl" />
+    <div className={`academy-loading academy-loading-${variant}`} role="status" aria-label={label}>
+      <span className="academy-loading-stage" aria-hidden="true">
+        <span className="academy-loading-shadow" />
+        <span className="academy-loading-book">
+          <span className="academy-loading-cover academy-loading-left" />
+          <span className="academy-loading-cover academy-loading-right" />
+          <span className="academy-loading-pages academy-loading-left" />
+          <span className="academy-loading-pages academy-loading-right" />
+          <span className="academy-loading-leaf" />
+          <span className="academy-loading-spine" />
         </span>
-        <span className="academy-loader-spark academy-loader-spark-one" />
-        <span className="academy-loader-spark academy-loader-spark-two" />
+        <span className="academy-loading-glint academy-loading-glint-one" />
+        <span className="academy-loading-glint academy-loading-glint-two" />
       </span>
-      {label && <span className="academy-loader-label">{label}</span>}
+      {label && <span className="academy-loading-label">{label}</span>}
     </div>
   );
 }

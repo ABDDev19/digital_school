@@ -3,7 +3,7 @@ import { BookOpen, Check, ChevronRight, Eye, FileText, LoaderCircle, Pencil, Plu
 import { Link } from "react-router-dom";
 import { apiRequest } from "../lib/api.js";
 import { curriculumText } from "../lib/curriculumCopy.js";
-import { useApp } from "../context/AppContext.jsx";
+import { useApp, usePopupMessageState } from "../context/AppContext.jsx";
 
 const languages = ["en", "fa", "ps"];
 const types = {
@@ -28,13 +28,13 @@ function slugFromTitle(title) {
 
 export function AdminCurriculumPage({ type }) {
   const config = types[type];
-  const { language } = useApp();
+  const { language, confirmAction } = useApp();
   const t = useCallback((key) => curriculumText(language, key), [language]);
   const [items, setItems] = useState([]);
   const [parents, setParents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [, setNotice] = usePopupMessageState("error");
   const [editor, setEditor] = useState(null);
   const [busyId, setBusyId] = useState("");
 
@@ -59,7 +59,7 @@ export function AdminCurriculumPage({ type }) {
   const parentById = useMemo(() => new Map(parents.map((parent) => [parent.id, getTranslation(parent, language).title])), [language, parents]);
 
   const remove = async (item) => {
-    if (!window.confirm(t("deleteConfirm"))) return;
+    if (!await confirmAction(t("deleteConfirm"), { tone: "danger" })) return;
     setBusyId(item.id);
     setNotice("");
     try {
@@ -117,7 +117,6 @@ export function AdminCurriculumPage({ type }) {
         <button type="button" onClick={() => setEditor({})} className="inline-flex items-center gap-2 rounded-xl bg-[#514483] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#41356f]"><Plus size={17} />{t("add")}</button>
       </header>
 
-      {notice && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{notice}</p>}
       {loadError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{loadError}</p>}
 
       <section className="overflow-hidden rounded-2xl border border-[#e7e3dc] bg-white">
@@ -146,7 +145,7 @@ function CurriculumEditor({ type, config, parents, language, item, onClose, onSa
   const [parentId, setParentId] = useState(item?.parentId || "");
   const [grade, setGrade] = useState(item?.data?.grade || "All grades");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [, setError] = usePopupMessageState("error");
   const changeTranslation = (code, field, value) => setTranslations((current) => ({ ...current, [code]: { ...current[code], [field]: value } }));
   const save = async (status) => {
     setError("");
@@ -169,7 +168,7 @@ function CurriculumEditor({ type, config, parents, language, item, onClose, onSa
           {type === "SUBJECT" && <label className="grid gap-1.5 text-xs font-semibold text-[#655d73]">{t("grade")}<select value={grade} onChange={(event) => setGrade(event.target.value)} className="rounded-lg border border-[#e7e2ee] bg-white px-3 py-2.5 text-sm font-normal">{["All grades", ...Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)].map((value) => <option key={value} value={value}>{value === "All grades" ? t("allGrades") : value}</option>)}</select></label>}
           {languages.map((code) => <div key={code} className="grid gap-3 rounded-xl border border-[#eeeae4] bg-[#faf9f6] p-3 sm:grid-cols-[75px_1fr]"><b className="pt-2 text-xs text-[#665a82]">{t(languageLabel[code])}</b><div className="grid gap-2"><input value={translations[code].title} onChange={(event) => changeTranslation(code, "title", event.target.value)} placeholder={t("name")} maxLength={180} className="w-full rounded-lg border border-[#e7e2ee] bg-white px-3 py-2.5 text-sm" /><textarea value={translations[code].summary} onChange={(event) => changeTranslation(code, "summary", event.target.value)} placeholder={t("description")} rows={3} maxLength={5000} className="w-full resize-y rounded-lg border border-[#e7e2ee] bg-white px-3 py-2.5 text-sm" /></div></div>)}
         </div>
-        {error && <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">{error}</p>}
+
         <footer className="mt-6 flex flex-wrap justify-end gap-2 border-t border-[#f0eee9] pt-4"><button type="button" disabled={saving} onClick={onClose} className="mr-auto rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e]">{t("cancel")}</button><button type="button" disabled={saving} onClick={() => void save("DRAFT")} className="rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e]">{saving ? <LoaderCircle size={16} className="animate-spin" /> : t("saveDraft")}</button><button type="button" disabled={saving} onClick={() => void save("PUBLISHED")} className="inline-flex items-center gap-2 rounded-xl bg-[#514483] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />}{t("publishNow")}</button></footer>
       </section>
     </div>

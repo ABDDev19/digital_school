@@ -22,7 +22,6 @@ import {
   Brain,
   Calculator,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -62,7 +61,7 @@ import { demoStudents, games, quizQuestions, subjects } from "../data.js";
 import QuizFlow from "../QuizFlow.jsx";
 
 
-import { useApp } from "../context/AppContext.jsx";
+import { useApp, usePopupMessageState } from "../context/AppContext.jsx";
 import Button from "../components/Button.jsx";
 import BookLanguageChoices from "../components/BookLanguageChoices.jsx";
 import PageTitle from "../components/PageTitle.jsx";
@@ -76,8 +75,8 @@ export function AuthPage({ role = "student", mode = "login" }) {
   const { signIn, setLanguage, language } = useApp();
   const navigate = useNavigate();
   const isAdmin = role === "admin";
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [, setError] = usePopupMessageState("error");
+  const [, setSuccess] = usePopupMessageState("success");
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -226,13 +225,6 @@ export function AuthPage({ role = "student", mode = "login" }) {
         <h1><LocalizedText>{heading}</LocalizedText></h1>
         <p><LocalizedText>{sub}</LocalizedText></p>
         {(mode !== "login" || isAdmin) && <h2><LocalizedText>{title}</LocalizedText></h2>}
-        {error && <div className="alert-box error-box"><LocalizedText>{error}</LocalizedText></div>}
-        {success && (
-          <div className="alert-box success-box">
-            <CheckCircle2 />
-            <LocalizedText>{success}</LocalizedText>
-          </div>
-        )}
         {mode !== "reset" && (
           <form onSubmit={submit}>
             {mode === "register" && <BookLanguageChoices

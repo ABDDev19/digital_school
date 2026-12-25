@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isApprovedAfghanPdfUrl, textbookExternalSourceId, textbookSourcePath } from "../backend/src/lib/textbook-import.js";
+import { alternateAfghanPdfUrl, isApprovedAfghanPdfUrl, textbookExternalSourceId, textbookSourcePath } from "../backend/src/lib/textbook-import.js";
 
 const sources = [
   {
@@ -252,6 +252,22 @@ async function readPdf(url) {
   }
 }
 
+export async function checkCatalogRecord(record, previousVerification = null) {
+  const originalUrl = record.originalPdfSourceUrl || record.pdfSourceUrl;
+  if (!isApprovedAfghanPdfUrl(originalUrl)) {
+    return { pdfSourceUrl: originalUrl, verification: previousVerification || { status: "pending", checkedAt: now(), httpStatus: null, contentType: null, fileSizeBytes: null } };
+  }
+  const verification = previousVerification || await readPdf(originalUrl);
+  const original = { pdfSourceUrl: originalUrl, verification };
+  if (verification.status === "verified") return original;
+  const alternateUrl = alternateAfghanPdfUrl(originalUrl);
+  if (!alternateUrl) return original;
+  const alternateVerification = await readPdf(alternateUrl);
+  return alternateVerification.status === "verified"
+    ? { pdfSourceUrl: alternateUrl, originalPdfSourceUrl: originalUrl, verification: alternateVerification }
+    : original;
+}
+
 async function rangeCheck(url, priorStatus, priorType, priorSize) {
   try {
     const response = await fetch(url, {
@@ -303,14 +319,20 @@ const merged = mergeRecords(entries).sort((a, b) => (a.grade || 99) - (b.grade |
 let checks;
 if (process.argv.includes("--skip-verification")) {
   const previous = JSON.parse(await readFile(outputPath, "utf8"));
-  const previousChecks = new Map(previous.books.map((book) => [book.sourcePath, book.verification]));
-  checks = merged.map((record) => previousChecks.get(record.sourcePath) || { status: "pending", checkedAt: now(), httpStatus: null, contentType: null, fileSizeBytes: null });
+  const previousChecks = new Map(previous.books.map((book) => [book.sourcePath, book]));
+  checks = merged.map((record) => {
+    const prior = previousChecks.get(record.sourcePath);
+    if (prior && (prior.originalPdfSourceUrl || prior.pdfSourceUrl) === record.pdfSourceUrl) {
+      return { pdfSourceUrl: prior.pdfSourceUrl, originalPdfSourceUrl: prior.originalPdfSourceUrl, verification: prior.verification };
+    }
+    return { pdfSourceUrl: record.pdfSourceUrl, verification: { status: "pending", checkedAt: now(), httpStatus: null, contentType: null, fileSizeBytes: null } };
+  });
   console.log("Reusing prior URL checks; new source paths remain pending.");
 } else {
-  checks = await mapLimit(merged, 10, (record) => readPdf(record.pdfSourceUrl));
+  checks = await mapLimit(merged, 10, (record) => checkCatalogRecord(record));
 }
 const books = merged.map((record, index) => {
-  const verification = checks[index];
+  const { verification, pdfSourceUrl, originalPdfSourceUrl } = checks[index];
   const languageSupported = ["fa", "ps"].includes(record.language);
   const titles = record.title;
   const firstTitle = titles[record.language] || "";
@@ -324,7 +346,8 @@ const books = merged.map((record, index) => {
     language: record.language,
     bookType: record.bookType,
     publisher: "Afghanistan Ministry of Education",
-    pdfSourceUrl: record.pdfSourceUrl,
+    pdfSourceUrl,
+    originalPdfSourceUrl,
     sourcePageUrl: record.sourcePageUrl,
     sourcePath: record.sourcePath,
     sourceIds: record.sourceIds,
@@ -332,14 +355,16 @@ const books = merged.map((record, index) => {
     verification: { ...verification, status: verification.status },
     publicationStatus: "DRAFT",
     rightsReviewRequired: true,
-    importEligible: languageSupported && record.grade >= 1 && record.grade <= 12 && Boolean(firstTitle) && isApprovedAfghanPdfUrl(record.pdfSourceUrl),
+    importEligible: languageSupported && record.grade >= 1 && record.grade <= 12 && Boolean(firstTitle) && isApprovedAfghanPdfUrl(pdfSourceUrl) && verification.status === "verified",
     importWarning: !languageSupported
       ? "This language is not supported by the existing Little Academy book schema."
       : record.grade == null
         ? "The source link does not identify a grade."
-        : !isApprovedAfghanPdfUrl(record.pdfSourceUrl)
+        : !isApprovedAfghanPdfUrl(pdfSourceUrl)
           ? "The PDF URL is not HTTPS on an approved Ministry or catalog file host."
-          : undefined,
+          : verification.status !== "verified"
+            ? "No working PDF could be verified at the source or its catalog copy."
+            : undefined,
   };
 });
 

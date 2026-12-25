@@ -1,4 +1,5 @@
 import LocalizedText from "../components/LocalizedText.jsx";
+import AcademyLoader from "../components/AcademyLoader.jsx";
 import { useEffect, useMemo, useState } from "react";
 import {
   Link,
@@ -41,7 +42,6 @@ import {
   Languages,
   Lightbulb,
   LockKeyhole,
-  LoaderCircle,
   LogIn,
   MapPin,
   Menu,
@@ -781,7 +781,7 @@ export function StudentGame() {
       </>
     );
   }
-  if (!sampleGame && !remoteLookupDone) return <div role="status" className="grid min-h-[40vh] place-items-center text-sm text-[#736b83]"><LoaderCircle className="animate-spin" size={24} /><span className="sr-only"><LocalizedText>Loading…</LocalizedText></span></div>;
+  if (!sampleGame && !remoteLookupDone) return <div className="grid min-h-[40vh] place-items-center"><AcademyLoader variant="compact" label="Loading…" /></div>;
   if (remoteLookupDone && !sampleGame) return <Navigate to="/student/games" replace />;
   return (
     <>

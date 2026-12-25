@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, Check, CircleAlert, ExternalLink, FileText, LoaderCircle, Pencil, Plus, RefreshCw, Save, Search, Trash2, X } from "lucide-react";
-import { useApp } from "../context/AppContext.jsx";
+import { Archive, Check, ExternalLink, FileText, LoaderCircle, Pencil, Plus, RefreshCw, Save, Search, Trash2, X } from "lucide-react";
+import { useApp, usePopupMessageState } from "../context/AppContext.jsx";
 import { apiRequest } from "../lib/api.js";
 import { websiteContentText } from "../lib/websiteContentCopy.js";
 
@@ -43,13 +43,12 @@ function StatusTag({ status, t }) {
 }
 
 export function AdminWebsiteContentPage() {
-  const { language } = useApp();
+  const { language, confirmAction, notify } = useApp();
   const t = (key) => websiteContentText(language, key);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [, setError] = usePopupMessageState("error");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [activeLanguage, setActiveLanguage] = useState("en");
@@ -106,14 +105,12 @@ export function AdminWebsiteContentPage() {
 
   const beginCreate = () => {
     setError("");
-    setNotice("");
     setActiveLanguage("en");
     setForm(formFromItem(null));
   };
 
   const beginEdit = (item) => {
     setError("");
-    setNotice("");
     setActiveLanguage("en");
     setForm(formFromItem(item.isDefaultPage ? { ...item, id: null, status: "DRAFT" } : item));
   };
@@ -162,7 +159,7 @@ export function AdminWebsiteContentPage() {
         ? await apiRequest(`/api/admin/content/${form.id}`, { method: "PATCH", body: payload })
         : await apiRequest("/api/admin/content", { method: "POST", body: payload });
       setForm(formFromItem(result.item));
-      setNotice(t("saved"));
+      notify(t("saved"), "success");
       await refresh();
     } catch (reason) {
       setError(reason?.message || t("saveError"));
@@ -172,12 +169,12 @@ export function AdminWebsiteContentPage() {
   };
 
   const remove = async (item) => {
-    if (!window.confirm(t("confirmDelete"))) return;
+    if (!await confirmAction(t("confirmDelete"), { tone: "danger" })) return;
     setError("");
     try {
       await apiRequest(`/api/admin/content/${item.id}`, { method: "DELETE" });
       if (form?.id === item.id) setForm(null);
-      setNotice(t("deleted"));
+      notify(t("deleted"), "success");
       await refresh();
     } catch (reason) {
       setError(reason?.message || t("deleteError"));
@@ -197,8 +194,6 @@ export function AdminWebsiteContentPage() {
       </div>
     </header>
 
-    {error && <div className="website-cms-alert error" role="alert"><CircleAlert size={18} /><span>{error}</span><button type="button" aria-label={t("dismiss")} onClick={() => setError("")}><X size={16} /></button></div>}
-    {notice && <div className="website-cms-alert success" role="status"><Check size={18} /><span>{notice}</span><button type="button" aria-label={t("dismiss")} onClick={() => setNotice("")}><X size={16} /></button></div>}
 
     <div className="website-cms-layout">
       <section className="website-cms-library" aria-label={t("pageList")}>

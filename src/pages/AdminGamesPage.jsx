@@ -3,7 +3,7 @@ import { Check, ExternalLink, FileArchive, Gamepad2, LoaderCircle, Plus, Send, S
 import { apiRequest } from "../lib/api.js";
 import { discardGameUploads, uploadGameZip } from "../lib/gameUploads.js";
 import { gameText } from "../lib/gameCopy.js";
-import { useApp } from "../context/AppContext.jsx";
+import { useApp, usePopupMessageState } from "../context/AppContext.jsx";
 import PageTitle from "../components/PageTitle.jsx";
 import ImportGameCollectionsModal from "../components/admin/ImportGameCollectionsModal.jsx";
 
@@ -52,7 +52,7 @@ function errorCopyKey(error) {
 }
 
 export function AdminGamesPage() {
-  const { language } = useApp();
+  const { language, confirmAction, notify } = useApp();
   const t = useCallback((key) => gameText(language, key), [language]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -60,8 +60,7 @@ export function AdminGamesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [busyId, setBusyId] = useState("");
-  const [actionError, setActionError] = useState("");
-  const [actionNotice, setActionNotice] = useState("");
+  const [, setActionError] = usePopupMessageState("error");
   const [importing, setImporting] = useState(false);
   const [collectionModalOpen, setCollectionModalOpen] = useState(false);
 
@@ -80,7 +79,7 @@ export function AdminGamesPage() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const remove = async (item) => {
-    if (!window.confirm(t("deleteConfirm"))) return;
+    if (!await confirmAction(t("deleteConfirm"), { tone: "danger" })) return;
     setBusyId(item.id);
     setActionError("");
     try {
@@ -109,10 +108,9 @@ export function AdminGamesPage() {
   const importStarterGames = async () => {
     setImporting(true);
     setActionError("");
-    setActionNotice("");
     try {
       const result = await apiRequest("/api/admin/content/starter-games", { method: "POST", body: {} });
-      setActionNotice(t("starterImportResult").replace("{created}", String(result.created)).replace("{skipped}", String(result.skipped)));
+      notify(t("starterImportResult").replace("{created}", String(result.created)).replace("{skipped}", String(result.skipped)), "success");
       await refresh();
     } catch (error) {
       setActionError(error?.message || t("saveFailed"));
@@ -122,7 +120,7 @@ export function AdminGamesPage() {
   };
 
   const handleCollectionsImported = async ({ created, skipped }) => {
-    setActionNotice(t("collectionImportSummary").replace("{created}", String(created)).replace("{skipped}", String(skipped)));
+    notify(t("collectionImportSummary").replace("{created}", String(created)).replace("{skipped}", String(skipped)), "success");
     setActionError("");
     await refresh();
   };
@@ -135,7 +133,7 @@ export function AdminGamesPage() {
         method: "PATCH",
         body: { data: { ...item.data, linkChecked: true } },
       });
-      setActionNotice(t("externalMarkedReviewed"));
+      notify(t("externalMarkedReviewed"), "success");
       await refresh();
     } catch (error) {
       setActionError(error?.message || t("saveFailed"));
@@ -183,8 +181,6 @@ export function AdminGamesPage() {
         </div>}
       />
 
-      {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
-      {actionNotice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{actionNotice}</p>}
       {loadError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{loadError}</p>}
 
       <div className="flex items-start gap-3 rounded-2xl border border-[#efdca9] bg-[#fff8e5] px-4 py-3 text-xs leading-5 text-[#6f5d30]"><ExternalLink size={16} className="mt-0.5 shrink-0" /><p className="m-0">{t("externalLinkNotice")}</p></div>
@@ -267,7 +263,7 @@ function AddGameModal({ t, initialItem, onClose, onSaved }) {
   const [processed, setProcessed] = useState(null);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState({ percentage: 0, phase: "" });
-  const [error, setError] = useState("");
+  const [, setError] = usePopupMessageState("error");
   const [saved, setSaved] = useState(false);
 
   const updateRecord = (setter, language, value) => setter((current) => ({ ...current, [language]: value }));
@@ -412,7 +408,7 @@ function AddGameModal({ t, initialItem, onClose, onSaved }) {
             {originalUrl.startsWith("https://") && <a href={originalUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOriginalReviewed(true)} className="inline-flex items-center gap-2 rounded-lg border border-[#e9e5ef] px-3 py-2 text-xs font-semibold text-[#087f83] hover:bg-[#f2faf7]"><ExternalLink size={14} />{t("checkLink")}</a>}
             <p className="m-0 rounded-xl border border-[#efdca9] bg-[#fff8e5] px-4 py-3 text-xs leading-5 text-[#6f5d30]">{t("embedPermissionInfo")}</p>
             {originalReviewed && <p className="m-0 text-xs font-semibold text-emerald-700">{t("linkChecked")}</p>}
-            {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">{error}</p>}
+
             <footer className="flex flex-wrap justify-end gap-2 border-t border-[#f0edf4] pt-4"><button type="button" disabled={saving} onClick={() => void close()} className="mr-auto rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{t("cancel")}</button><button type="button" disabled={saving} onClick={() => void saveExternalGame("DRAFT")} className="rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{saving ? t("saving") : t("saveDraft")}</button><button type="button" disabled={saving} onClick={() => void saveExternalGame("PUBLISHED")} className="inline-flex items-center gap-2 rounded-xl bg-[#087f83] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#096d72] disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{saving ? t("publishing") : t("publishGame")}</button></footer>
           </div>
         ) : !processed ? (
@@ -422,7 +418,7 @@ function AddGameModal({ t, initialItem, onClose, onSaved }) {
               <span className="flex items-center gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-[#725fab] shadow-sm"><UploadCloud size={22} /></span><span className="min-w-0"><b className="block truncate text-sm text-[#3d3653]">{zip?.name || t("gameZip")}</b><small className="mt-1 block text-xs leading-relaxed text-[#81798f]">{zip ? `${(zip.size / (1024 * 1024)).toFixed(1)} MB · ${t("backendWillValidate")}` : t("zipHint")}</small></span></span>
             </label>
             {saving && <div className="space-y-2" aria-live="polite"><div className="flex justify-between text-xs text-[#746b84]"><span>{t(progress.phase === "upload" ? "uploadingZip" : "processingZip")}</span><span>{progress.percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-[#eeeaf4]"><div className="h-full rounded-full bg-[#7868b1] transition-all" style={{ width: `${progress.percentage}%` }} /></div></div>}
-            {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">{error}</p>}
+
             <footer className="flex justify-end gap-2 border-t border-[#f0edf4] pt-4"><button type="button" disabled={saving} onClick={() => void close()} className="rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{t("cancel")}</button><button type="submit" disabled={saving || !zip} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#584792] disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <UploadCloud size={16} />}{saving ? t("processingZip") : t("uploadAndValidate")}</button></footer>
           </form>
         ) : (
@@ -454,7 +450,7 @@ function AddGameModal({ t, initialItem, onClose, onSaved }) {
                 <iframe title={titles[language] || titles.en || t("previewTitle")} src={processed.playUrl || processed.entryUrl} sandbox="allow-scripts allow-forms allow-pointer-lock" allow="fullscreen; gamepad" allowFullScreen referrerPolicy="no-referrer" className="h-[min(62vh,620px)] min-h-[360px] w-full border-0 bg-white" />
               </section>
             </div>
-            {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">{error}</p>}
+
             <footer className="flex flex-wrap justify-end gap-2 border-t border-[#f0edf4] pt-4"><button type="button" disabled={saving} onClick={() => void close()} className="mr-auto rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{t("cancel")}</button><button type="button" disabled={saving} onClick={() => void saveGame("DRAFT")} className="rounded-xl border border-[#e5e0ec] px-4 py-2.5 text-sm font-semibold text-[#61596e] hover:bg-[#f8f6fa] disabled:opacity-50">{saving ? t("saving") : t("saveDraft")}</button><button type="button" disabled={saving} onClick={() => void saveGame("PUBLISHED")} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#584792] disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{saving ? t("publishing") : t("publishGame")}</button></footer>
           </div>
         )}

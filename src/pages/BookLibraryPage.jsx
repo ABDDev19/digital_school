@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, BookText, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Expand, Search, ZoomIn, ZoomOut } from "lucide-react";
 import { useApp } from "../context/AppContext.jsx";
 import BookCover from "../components/BookCover.jsx";
+import AcademyLoader from "../components/AcademyLoader.jsx";
 import PageTitle from "../components/PageTitle.jsx";
 import { apiAssetUrl, apiRequest } from "../lib/api.js";
 import { languageLabels, libraryText } from "../lib/libraryCopy.js";
@@ -61,7 +62,7 @@ export function StudentBooksPage() {
         </div>
       </section>
 
-      {loading && <div className="grid min-h-48 place-items-center rounded-3xl border border-dashed border-[#d8cde0] bg-white/60 text-sm text-[#766b86]" role="status">{t("loading")}</div>}
+      {loading && <div className="grid min-h-48 place-items-center rounded-3xl border border-dashed border-[#d8cde0] bg-white/60"><AcademyLoader variant="compact" label={t("loading")} /></div>}
       {!loading && error && <LibraryError error={error} onRetry={() => setRetryCount((value) => value + 1)} />}
       {!loading && !error && visibleBooks.length === 0 && <div className="grid min-h-56 place-items-center rounded-3xl border border-dashed border-[#d8cde0] bg-white/60 px-6 text-center"><div><BookText className="mx-auto mb-3 text-[#8c7bb1]" size={30} /><p className="max-w-md text-sm text-[#766b86]">{t("noBooks")}</p></div></div>}
       {!loading && !error && visibleBooks.length > 0 && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -107,7 +108,7 @@ export function StudentBookDetailPage() {
     return () => { current = false; };
   }, [slug, language, retryCount]);
 
-  if (loading) return <div className="grid min-h-52 place-items-center text-sm text-[#766b86]">{t("loading")}</div>;
+  if (loading) return <div className="grid min-h-52 place-items-center"><AcademyLoader variant="compact" label={t("loading")} /></div>;
   if (error) return <LibraryError error={error} onRetry={() => setRetryCount((value) => value + 1)} />;
   const translation = book?.translation;
   return <div className="mx-auto grid max-w-5xl gap-7">
@@ -219,7 +220,7 @@ export function StudentBookReaderPage() {
     }
   }
 
-  if (loading) return <div className="grid min-h-56 place-items-center text-sm text-[#766b86]" role="status">{t("loading")}</div>;
+  if (loading) return <div className="grid min-h-56 place-items-center"><AcademyLoader variant="compact" label={t("loading")} /></div>;
   if (error) return <div className="grid min-h-52 place-items-center rounded-3xl border border-rose-200 bg-rose-50 px-6 py-8 text-center"><div className="max-w-xl"><p className="font-bold text-rose-900">{t("errorTitle")}</p><p className="mt-2 text-sm text-rose-800">{error}</p><Link to="/student/books" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-semibold text-rose-900">{t("backToLibrary")}</Link></div></div>;
   const translation = book?.translation;
   if (!book?.documentUrl) return <div className="mx-auto grid min-h-64 max-w-3xl place-items-center rounded-3xl border border-dashed border-[#d8cde0] bg-[#fffdf8] p-6 text-center"><div><BookText size={32} className="mx-auto mb-3 text-[#8c7bb1]" /><h1 className="text-2xl font-bold text-[#32264d]">{translation?.title || t("books")}</h1><p className="mt-2 text-sm text-[#766b86]">{t("readerUnavailable")}</p><Link to={`/student/books/${encodeURIComponent(slug)}`} className="mt-4 inline-flex rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white">{t("backToBook")}</Link></div></div>;
@@ -242,7 +243,7 @@ export function StudentBookReaderPage() {
       </header>
       {saveError && <p role="status" className="m-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">{saveError}</p>}
       <div className="relative min-h-[60vh] bg-[#e8e5e1] sm:min-h-[72vh]">
-        {frameLoading && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-[#f7f5f2]/90 text-sm font-semibold text-[#6654a6]" role="status">{t("readerLoading")}</div>}
+        {frameLoading && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-[#f7f5f2]/90"><AcademyLoader variant="compact" label={t("readerLoading")} /></div>}
         <iframe key={viewerUrl} src={viewerUrl} title={translation?.title || t("books")} allowFullScreen onLoad={handleFrameLoad} onError={() => { setFrameLoading(false); setError(t("readerError")); }} className="h-[70vh] min-h-[60vh] w-full border-0 sm:h-[78vh]" />
       </div>
       {bookmarks.length > 0 && <footer className="flex flex-wrap items-center gap-2 border-t border-[#eee5d9] bg-white p-3"><span className="me-1 text-xs font-bold text-[#6654a6]">{t("bookmarks")}:</span>{bookmarks.map((bookmark) => <button key={bookmark.id} type="button" onClick={() => navigateToPage(bookmark.page)} className="rounded-full border border-[#ded4e7] px-3 py-1.5 text-xs font-semibold text-[#493b64] hover:bg-[#f6f1fb]">{t("pageNumber")} {bookmark.page}</button>)}</footer>}

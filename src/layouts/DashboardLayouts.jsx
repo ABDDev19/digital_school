@@ -104,7 +104,7 @@ const studentNav = [
 ];
 
 export function StudentLayout() {
-  const { signOut, t, toast } = useApp();
+  const { signOut, t } = useApp();
   const location = useLocation();
 
   return (
@@ -150,12 +150,6 @@ export function StudentLayout() {
           <Outlet />
         </main>
       </div>
-      {toast && (
-        <div className="toast">
-          <CheckCircle2 size={18} />
-          <LocalizedText>{toast}</LocalizedText>
-        </div>
-      )}
     </div>
   );
 }

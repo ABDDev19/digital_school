@@ -3,7 +3,8 @@ import { BookOpen, Check, CircleAlert, FileUp, FolderTree, LoaderCircle, Pencil,
 import PageTitle from "../components/PageTitle.jsx";
 import Button from "../components/Button.jsx";
 import BookCover from "../components/BookCover.jsx";
-import { useApp } from "../context/AppContext.jsx";
+import AcademyLoader from "../components/AcademyLoader.jsx";
+import { useApp, usePopupMessageState } from "../context/AppContext.jsx";
 import { apiRequest } from "../lib/api.js";
 import { bookAssetUrl, discardBookUpload, uploadBookFile } from "../lib/bookUploads.js";
 import { languageLabels, libraryText } from "../lib/libraryCopy.js";
@@ -38,7 +39,7 @@ function StatusPill({ status, language }) {
 }
 
 export function AdminBooksPage() {
-  const { language } = useApp();
+  const { language, confirmAction, notify } = useApp();
   const t = (key, values) => libraryText(language, key, values);
   const [catalog, setCatalog] = useState({ grades: [], subjects: [], items: [] });
   const [loading, setLoading] = useState(true);
@@ -49,7 +50,6 @@ export function AdminBooksPage() {
   const [subjectEditor, setSubjectEditor] = useState(false);
   const [contentBook, setContentBook] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -71,17 +71,16 @@ export function AdminBooksPage() {
   }), [catalog.items, search, status]);
 
   const remove = async (book) => {
-    if (!window.confirm(t("confirmDelete"))) return;
+    if (!await confirmAction(t("confirmDelete"), { tone: "danger" })) return;
     try {
       await apiRequest(`/api/admin/library/books/${book.id}`, { method: "DELETE" });
-      setNotice(t("saved"));
+      notify(t("saved"), "success");
       await refresh();
     } catch (reason) { setError(messageFor(reason, language)); }
   };
 
   return <div className="space-y-6">
     <PageTitle eyebrow={t("books")} title={t("adminTitle")} description={t("adminIntro")} actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setImportOpen(true)} icon={FolderTree}>{t("importCatalog")}</Button><Button variant="outline" onClick={() => setSubjectEditor(true)} icon={Plus}>{t("createSubject")}</Button><Button onClick={() => setEditor({ mode: "create", item: null })} icon={Plus}>{t("addBook")}</Button></div>} />
-    {notice && <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><Check size={16} />{notice}<button className="ms-auto" aria-label={t("cancel")} onClick={() => setNotice("")}><X size={15} /></button></div>}
     {error && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900"><div className="flex items-start gap-3"><CircleAlert size={18} className="mt-0.5" /><div><b>{t("errorTitle")}</b><p className="mb-0 mt-1">{error.includes("same-origin /api") || error.includes("VITE_API_URL") ? t("apiSetup") : error}</p></div><button className="ms-auto rounded-lg bg-white p-2" onClick={refresh} aria-label={t("retry")}><RefreshCw size={15} /></button></div></div>}
     <p className="flex items-start gap-2 rounded-2xl border border-[#efdb9e] bg-[#fff7dd] px-4 py-3 text-xs leading-5 text-[#6c5721]"><ShieldCheck size={16} className="mt-0.5" />{t("rightsNotice")}</p>
     <section className="overflow-hidden rounded-3xl border border-[#eadfcf] bg-[#fffdf8] shadow-[0_5px_0_rgba(71,48,100,.06)]">
@@ -90,7 +89,7 @@ export function AdminBooksPage() {
         <label className="sr-only" htmlFor="book-status">{t("status")}</label><select id="book-status" value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-xl border border-[#e7deeb] bg-white px-3 py-3 text-sm outline-none"><option value="ALL">{t("all")}</option>{statusOptions.map((value) => <option key={value} value={value}>{t(value.toLowerCase())}</option>)}</select>
         <span className="self-center text-xs text-[#766b86]">{visibleItems.length} / {catalog.items?.length || 0}</span>
       </div>
-      {loading ? <div className="grid min-h-52 place-items-center text-sm text-[#766b86]"><LoaderCircle className="mb-2 animate-spin" />{t("loading")}</div> : visibleItems.length === 0 ? <div className="grid min-h-56 place-items-center px-5 text-center"><div><BookOpen size={30} className="mx-auto mb-3 text-[#8c7bb1]" /><p className="max-w-md text-sm text-[#766b86]">{catalog.items?.length ? t("noBooks") : t("noAdminBooks")}</p></div></div> : <div className="divide-y divide-[#eee5d9]">
+      {loading ? <div className="grid min-h-52 place-items-center"><AcademyLoader variant="compact" label={t("loading")} /></div> : visibleItems.length === 0 ? <div className="grid min-h-56 place-items-center px-5 text-center"><div><BookOpen size={30} className="mx-auto mb-3 text-[#8c7bb1]" /><p className="max-w-md text-sm text-[#766b86]">{catalog.items?.length ? t("noBooks") : t("noAdminBooks")}</p></div></div> : <div className="divide-y divide-[#eee5d9]">
         {visibleItems.map((book) => {
           const translated = localTranslations(book.translations);
           const chosen = translated[language]?.title || translated.en.title || translated.fa.title || translated.ps.title || book.slug;
@@ -103,20 +102,19 @@ export function AdminBooksPage() {
         })}
       </div>}
     </section>
-    {editor && <BookEditor item={editor.item} grades={catalog.grades} subjects={catalog.subjects} language={language} onClose={() => setEditor(null)} onSaved={async () => { setEditor(null); setNotice(t("saved")); await refresh(); }} />}
-    {subjectEditor && <SubjectEditor language={language} onClose={() => setSubjectEditor(false)} onSaved={async () => { setSubjectEditor(false); setNotice(t("saved")); await refresh(); }} />}
+    {editor && <BookEditor item={editor.item} grades={catalog.grades} subjects={catalog.subjects} language={language} onClose={() => setEditor(null)} onSaved={async () => { setEditor(null); notify(t("saved"), "success"); await refresh(); }} />}
+    {subjectEditor && <SubjectEditor language={language} onClose={() => setSubjectEditor(false)} onSaved={async () => { setSubjectEditor(false); notify(t("saved"), "success"); await refresh(); }} />}
     {contentBook && <BookContentsManager bookId={contentBook.id} language={language} onClose={() => setContentBook(null)} />}
-    {importOpen && <BookCatalogImportModal language={language} onClose={() => setImportOpen(false)} onImported={async (result) => { setImportOpen(false); setNotice(t("catalogImportComplete", { created: result.createdCount, updated: result.updatedCount })); await refresh(); }} />}
+    {importOpen && <BookCatalogImportModal language={language} onClose={() => setImportOpen(false)} onImported={async (result) => { setImportOpen(false); notify(t("catalogImportComplete", { created: result.createdCount, updated: result.updatedCount }), "success"); await refresh(); }} />}
   </div>;
 }
 
 function BookCatalogImportModal({ language, onClose, onImported }) {
+  const { confirmAction, notify } = useApp();
   const t = (key, values) => libraryText(language, key, values);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
   const books = textbookImport.books || [];
   const eligible = books.filter((book) => book.importEligible && ["fa", "ps"].includes(book.language));
   const filtered = books.filter((book) => {
@@ -140,22 +138,26 @@ function BookCatalogImportModal({ language, onClose, onImported }) {
   };
 
   async function importRecords() {
-    if (!window.confirm(t("confirmCatalogImport", { count: eligible.length }))) return;
-    setBusy(true); setProgress(0); setError(""); setResult(null);
+    if (!await confirmAction(t("confirmCatalogImport", { count: eligible.length }), { confirmLabel: t("catalogImportAction", { count: eligible.length }) })) return;
+    setBusy(true); setProgress(0);
     const totals = { createdCount: 0, updatedCount: 0 };
     const batchSize = 50;
+    let batchStart = 0;
     try {
       for (let start = 0; start < eligible.length; start += batchSize) {
+        batchStart = start;
         const records = eligible.slice(start, start + batchSize);
         const response = await apiRequest("/api/admin/library/import", { method: "POST", body: { records } });
         totals.createdCount += response.createdCount || 0;
         totals.updatedCount += response.updatedCount || 0;
         setProgress(Math.min(start + records.length, eligible.length));
       }
-      setResult(totals);
       await onImported(totals);
     } catch (reason) {
-      setError(reason?.message || t("catalogImportFailed"));
+      const field = reason?.fields?.[0];
+      const row = typeof field?.path?.[1] === "number" ? batchStart + field.path[1] + 1 : null;
+      const message = field ? `${t("catalogImportFailed")} ${row ? `#${row} · ` : ""}${field.path.slice(2).join(".")}: ${field.message}` : reason?.message || t("catalogImportFailed");
+      notify(message, "error");
     } finally { setBusy(false); }
   }
 
@@ -174,8 +176,6 @@ function BookCatalogImportModal({ language, onClose, onImported }) {
       <div className="max-h-64 overflow-auto rounded-2xl border border-[#eadfcf]"><table className="w-full min-w-[560px] text-start text-xs"><thead className="sticky top-0 bg-[#fff7eb] text-[#6654a6]"><tr><th className="p-3">{t("title")}</th><th className="p-3">{t("grade")}</th><th className="p-3">{t("contentLanguage")}</th><th className="p-3">{t("catalogBookType")}</th><th className="p-3">{t("catalogVerification")}</th></tr></thead><tbody>{filtered.slice(0, 100).map((book) => <tr key={book.externalSourceId} className="border-t border-[#eee5d9] text-[#493b64]"><td className="max-w-64 truncate p-3" dir="auto">{book.title?.[book.language] || Object.values(book.title || {})[0] || book.externalSourceId}</td><td className="p-3">{book.grade ?? "—"}</td><td className="p-3">{languageLabels[language]?.[book.language] || book.language}</td><td className="p-3">{t(`bookType_${book.bookType}`)}</td><td className="p-3">{t(`verification_${book.verification?.status || "pending"}`)}</td></tr>)}</tbody></table></div>
       {filtered.length > 100 && <p className="m-0 text-xs text-[#766b86]">{t("catalogPreviewLimit", { count: filtered.length })}</p>}
       {busy && <div className="rounded-xl bg-[#f6f1fb] p-3 text-sm text-[#493b64]" role="status">{t("catalogImportProgress", { current: progress, total: eligible.length })}</div>}
-      {error && <p className="m-0 rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
-      {result && <p className="m-0 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{t("catalogImportComplete", { created: result.createdCount, updated: result.updatedCount })}</p>}
       <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="rounded-xl border border-[#ded4e7] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">{t("cancel")}</button><button type="button" disabled={busy || eligible.length === 0} onClick={importRecords} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <FolderTree size={16} />}{busy ? t("catalogImportProgress", { current: progress, total: eligible.length }) : t("catalogImportAction", { count: eligible.length })}</button></div>
     </div>
   </Modal>;
@@ -202,7 +202,7 @@ function BookEditor({ item, grades, subjects, language, onClose, onSaved }) {
     translations: original,
   }));
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [, setError] = usePopupMessageState("error");
   const [coverFile, setCoverFile] = useState(null);
   const [documentFile, setDocumentFile] = useState(null);
   const [uploading, setUploading] = useState("");
@@ -257,7 +257,7 @@ function BookEditor({ item, grades, subjects, language, onClose, onSaved }) {
 
   return <Modal title={item ? t("editBook") : t("addBook")} onClose={onClose} language={language}>
     <form className="grid gap-4" onSubmit={submit}>
-      {item?.externalSourceId && <div className="rounded-2xl border border-[#efdb9e] bg-[#fff7dd] p-4 text-xs leading-5 text-[#6c5721]"><b>{t("sourceCatalogRecord")}</b><p className="mb-2 mt-1">{t("pdfVerification")}: {t(`verification_${String(item.pdfVerificationStatus || "PENDING").toLowerCase()}`)}{item.pdfHttpStatus ? ` · HTTP ${item.pdfHttpStatus}` : ""}{item.pdfFileSizeBytes ? ` · ${(item.pdfFileSizeBytes / (1024 * 1024)).toFixed(1)} MB` : ""}</p><div className="flex flex-wrap gap-3">{item.sourcePageUrl && <a href={item.sourcePageUrl} target="_blank" rel="noreferrer" className="underline">{t("sourcePage")}</a>}{item.pdfSourceUrl && <a href={item.pdfSourceUrl} target="_blank" rel="noreferrer" className="underline">{t("sourcePdf")}</a>}</div><p className="mb-0 mt-2">{t("catalogRightsNotice")}</p></div>}
+      {item?.externalSourceId && <div className="rounded-2xl border border-[#efdb9e] bg-[#fff7dd] p-4 text-xs leading-5 text-[#6c5721]"><b>{t("sourceCatalogRecord")}</b><p className="mb-2 mt-1">{t("pdfVerification")}: {t(`verification_${String(item.pdfVerificationStatus || "PENDING").toLowerCase()}`)}{item.pdfHttpStatus ? ` · HTTP ${item.pdfHttpStatus}` : ""}{item.pdfFileSizeBytes ? ` · ${(item.pdfFileSizeBytes / (1024 * 1024)).toFixed(1)} MB` : ""}</p><div className="flex flex-wrap gap-3">{item.sourcePageUrl && <a href={item.sourcePageUrl} target="_blank" rel="noreferrer" className="underline">{t("sourcePage")}</a>}{item.pdfSourceUrl && <a href={item.pdfSourceUrl} target="_blank" rel="noreferrer" className="underline">{t("sourcePdf")}</a>}{item.sourceUrl && item.sourceUrl !== item.pdfSourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="underline">{t("originalSourcePdf")}</a>}</div><p className="mb-0 mt-2">{t("catalogRightsNotice")}</p></div>}
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField label={t("grade")}><select required value={form.gradeNumber} onChange={(event) => update("gradeNumber", event.target.value)}><option value="">—</option>{grades.map((grade) => <option key={grade.id} value={grade.number}>{t("gradeLabel").replace("{grade}", grade.number.toLocaleString(language))}</option>)}</select></TextField>
         <TextField label={t("subject")}><select required value={form.subjectId} onChange={(event) => update("subjectId", event.target.value)}><option value="">—</option>{subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.translations?.find((row) => languageEnum(row.language) === language)?.name || subject.translations?.[0]?.name || subject.slug}</option>)}</select></TextField>
@@ -281,7 +281,7 @@ function BookEditor({ item, grades, subjects, language, onClose, onSaved }) {
         {!uploading && !coverFile && !documentFile && item?.coverStorageKey && <p className="mb-0">{t("coverAttached")}</p>}
         {!uploading && !coverFile && !documentFile && item?.documentStorageKey && <p className="mb-0">{t("pdfAttached")}</p>}
       </div>
-      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+
       <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={onClose} className="rounded-xl border border-[#ded4e7] px-4 py-2.5 text-sm font-semibold">{t("cancel")}</button><button disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />}{saving ? uploading ? `${t("uploading")} ${uploadProgress}%` : t("saving") : t("save")}</button></div>
     </form>
   </Modal>;
@@ -292,7 +292,7 @@ function SubjectEditor({ language, onClose, onSaved }) {
   const [names, setNames] = useState({ en: "", fa: "", ps: "" });
   const [slug, setSlug] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [, setError] = usePopupMessageState("error");
   async function submit(event) {
     event.preventDefault(); setSaving(true); setError("");
     try {
@@ -300,10 +300,11 @@ function SubjectEditor({ language, onClose, onSaved }) {
       await onSaved();
     } catch (reason) { setError(messageFor(reason, language)); } finally { setSaving(false); }
   }
-  return <Modal title={t("createSubject")} onClose={onClose} language={language}><form onSubmit={submit} className="grid gap-4"><p className="text-sm text-[#766b86]">{t("subjectNames")}</p><TextField label={t("subjectSlug")}><input required value={slug} onChange={(event) => setSlug(slugify(event.target.value))} /></TextField><div className="grid gap-3 sm:grid-cols-3">{languages.map((code) => <TextField key={code} label={languageLabels[language]?.[code]}><input required value={names[code]} onChange={(event) => { setNames((old) => ({ ...old, [code]: event.target.value })); if (code === "en" && !slug) setSlug(slugify(event.target.value)); }} /></TextField>)}</div>{error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<div className="flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-xl border border-[#ded4e7] px-4 py-2.5 text-sm font-semibold">{t("cancel")}</button><button disabled={saving} className="rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white">{saving ? t("savingSubject") : t("saveSubject")}</button></div></form></Modal>;
+  return <Modal title={t("createSubject")} onClose={onClose} language={language}><form onSubmit={submit} className="grid gap-4"><p className="text-sm text-[#766b86]">{t("subjectNames")}</p><TextField label={t("subjectSlug")}><input required value={slug} onChange={(event) => setSlug(slugify(event.target.value))} /></TextField><div className="grid gap-3 sm:grid-cols-3">{languages.map((code) => <TextField key={code} label={languageLabels[language]?.[code]}><input required value={names[code]} onChange={(event) => { setNames((old) => ({ ...old, [code]: event.target.value })); if (code === "en" && !slug) setSlug(slugify(event.target.value)); }} /></TextField>)}</div><div className="flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-xl border border-[#ded4e7] px-4 py-2.5 text-sm font-semibold">{t("cancel")}</button><button disabled={saving} className="rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white">{saving ? t("savingSubject") : t("saveSubject")}</button></div></form></Modal>;
 }
 
 function BookContentsManager({ bookId, language, onClose }) {
+  const { confirmAction } = useApp();
   const t = (key) => libraryText(language, key);
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -317,7 +318,7 @@ function BookContentsManager({ bookId, language, onClose }) {
   }, [bookId]);
   useEffect(() => { load(); }, [load]);
   const remove = async (kind, id) => {
-    if (!window.confirm(t("confirmDeleteEntry"))) return;
+    if (!await confirmAction(t("confirmDeleteEntry"), { tone: "danger" })) return;
     try { await apiRequest(`/api/admin/library/${kind}/${id}`, { method: "DELETE" }); await load(); }
     catch (reason) { setError(messageFor(reason, language)); }
   };
@@ -343,7 +344,7 @@ function ContentEditor({ kind, parentId, record, language, onClose, onSaved }) {
     translations: localTranslations(record?.translations),
   }));
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [, setError] = usePopupMessageState("error");
   const update = (code, key, value) => setForm((old) => ({ ...old, slug: key === "title" && !old.slug ? slugify(value) : old.slug, translations: { ...old.translations, [code]: { ...old.translations[code], [key]: value } } }));
   async function submit(event) {
     event.preventDefault(); setSaving(true); setError("");
@@ -360,7 +361,7 @@ function ContentEditor({ kind, parentId, record, language, onClose, onSaved }) {
       <TextField label={t("slug")}><input required value={form.slug} onChange={(event) => setForm((old) => ({ ...old, slug: slugify(event.target.value) }))} /></TextField>
       <div className="grid gap-3 sm:grid-cols-2"><TextField label={t("status")}><select value={form.status} onChange={(event) => setForm((old) => ({ ...old, status: event.target.value }))}>{statusOptions.map((value) => <option key={value} value={value}>{t(value.toLowerCase())}</option>)}</select></TextField><TextField label="#"><input type="number" min="0" value={form.sortOrder} onChange={(event) => setForm((old) => ({ ...old, sortOrder: event.target.value }))} /></TextField></div>
       {languages.map((code) => <div key={code} className="grid gap-2 rounded-xl border border-[#eadfcf] p-3 sm:grid-cols-2"><b className="sm:col-span-2 text-xs text-[#6654a6]">{languageLabels[language]?.[code]}</b><input value={form.translations[code].title} onChange={(event) => update(code, "title", event.target.value)} placeholder={kind === "chapter" ? t("chapterTitle") : t("lessonTitle")} className="rounded-lg border border-[#e7deeb] px-3 py-2 text-sm" /><input value={form.translations[code].summary} onChange={(event) => update(code, "summary", event.target.value)} placeholder={kind === "lesson" ? t("lessonSummary") : t("summary")} className="rounded-lg border border-[#e7deeb] px-3 py-2 text-sm" />{kind === "lesson" && <textarea value={form.translations[code].body} onChange={(event) => update(code, "body", event.target.value)} placeholder={t("addText")} rows="3" className="resize-y rounded-lg border border-[#e7deeb] px-3 py-2 text-sm sm:col-span-2" />}</div>)}
-      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+
       <div className="flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-xl border border-[#ded4e7] px-4 py-2 text-sm">{t("cancel")}</button><button disabled={saving} className="rounded-xl bg-[#6654a6] px-4 py-2 text-sm font-bold text-white">{saving ? t("saving") : t("save")}</button></div>
     </form>
   </Modal>;

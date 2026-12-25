@@ -13,7 +13,7 @@ const languageSchema = z.enum(["en", "fa", "ps"]);
 const statusSchema = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);
 const rightsSchema = z.enum(["UNREVIEWED", "LINK_ONLY", "AUTHORIZED", "PUBLIC_DOMAIN"]);
 const pdfVerificationSchema = z.enum(["PENDING", "VERIFIED", "BROKEN"]);
-const secureUrl = z.string().url().max(2048).refine((value) => new URL(value).protocol === "https:", "Use an HTTPS link.");
+const secureUrl = z.string().url().max(2048).refine((value) => URL.canParse(value) && new URL(value).protocol === "https:", "Use an HTTPS link.");
 const coverStorageKeySchema = z.string().trim().min(1).max(512).regex(/^library\/covers\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp)$/i, "Use an uploaded cover image.");
 const documentStorageKeySchema = z.string().trim().min(1).max(512).regex(/^library\/documents\/[A-Za-z0-9][A-Za-z0-9._-]*\.pdf$/i, "Use an uploaded PDF.");
 const uploadPayloadSchema = z.object({ kind: z.enum(["cover", "document"]), rightsStatus: rightsSchema });
@@ -150,21 +150,22 @@ const patchLessonSchema = lessonSchema.partial().refine((value) => Object.keys(v
 
 const importedBookSchema = z.object({
   externalSourceId: z.string().trim().regex(/^afg-[a-f0-9]{20}$/),
-  title: z.record(z.enum(["en", "fa", "ps"]), z.string().trim().min(1).max(220)).refine((titles) => Object.keys(titles).length > 0),
+  title: z.partialRecord(z.enum(["en", "fa", "ps"]), z.string().trim().min(1).max(220)).refine((titles) => Object.keys(titles).length > 0),
   language: z.enum(["fa", "ps"]),
   grade: z.number().int().min(1).max(12),
   subject: z.string().trim().min(2).max(140).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  subjectTitle: z.record(z.enum(["en", "fa", "ps"]), z.string().trim().min(1).max(180)).optional(),
+  subjectTitle: z.partialRecord(z.enum(["en", "fa", "ps"]), z.string().trim().min(1).max(180)).optional(),
   bookType: z.string().trim().min(2).max(40).regex(/^[a-z0-9-]+$/),
   publisher: z.string().trim().max(180).optional(),
   pdfSourceUrl: secureUrl.refine(isApprovedAfghanPdfUrl, "Use a PDF URL from an approved source."),
-  sourcePageUrl: secureUrl.refine((value) => ["moe.gov.af", "www.moe.gov.af", "github.com"].includes(new URL(value).hostname), "Use an approved source catalog page."),
+  originalPdfSourceUrl: secureUrl.refine(isApprovedAfghanPdfUrl, "Use a PDF URL from an approved source.").optional(),
+  sourcePageUrl: secureUrl.refine((value) => URL.canParse(value) && ["moe.gov.af", "www.moe.gov.af", "github.com"].includes(new URL(value).hostname), "Use an approved source catalog page."),
   verification: z.object({
-    status: z.enum(["verified", "broken", "pending"]),
+    status: z.literal("verified"),
     checkedAt: z.string().datetime(),
     httpStatus: z.number().int().min(100).max(599).nullable(),
     contentType: z.string().max(160).nullable(),
-    fileSizeBytes: z.number().int().nonnegative().nullable(),
+    fileSizeBytes: z.number().int().nonnegative().max(2_147_483_647).nullable(),
   }),
 }).superRefine((record, context) => {
   if (!record.title[record.language]) context.addIssue({ code: "custom", path: ["title", record.language], message: "Include the source-language title." });
@@ -523,7 +524,7 @@ router.post("/admin/library/import", optionalAuth, requireRole("ADMIN", "EDITOR"
       const metadata = {
         gradeSubjectId: gradeSubject.id,
         contentLanguage: languageMap[record.language],
-        sourceUrl: record.pdfSourceUrl,
+        sourceUrl: record.originalPdfSourceUrl || record.pdfSourceUrl,
         externalSourceId: record.externalSourceId,
         sourcePageUrl: record.sourcePageUrl,
         pdfSourceUrl: record.pdfSourceUrl,
@@ -817,5 +818,5 @@ router.delete("/admin/library/lessons/:id", optionalAuth, requireRole("ADMIN"), 
   res.status(204).end();
 });
 
-export { createBookSchema, patchBookSchema };
+export { createBookSchema, patchBookSchema, importedBookSchema, importBatchSchema };
 export default router;
