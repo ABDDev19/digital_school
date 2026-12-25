@@ -44,6 +44,12 @@ enum BookRightsStatus {
   PUBLIC_DOMAIN
 }
 
+enum PdfVerificationStatus {
+  PENDING
+  VERIFIED
+  BROKEN
+}
+
 model Grade {
   id            String        @id @default(cuid())
   number        Int           @unique
@@ -107,8 +113,20 @@ model Book {
   documentUrl     String?         @db.Text
   documentStorageKey String?      @unique @db.VarChar(512)
   sourceUrl       String?         @db.Text
+  externalSourceId String?        @unique @db.VarChar(200)
+  sourcePageUrl   String?         @db.Text
+  pdfSourceUrl    String?         @db.Text
+  pdfVerificationStatus PdfVerificationStatus @default(PENDING)
+  pdfVerifiedAt   DateTime?
+  pdfHttpStatus   Int?
+  pdfContentType  String?         @db.VarChar(160)
+  pdfFileSizeBytes Int?
+  bookType        String          @default("textbook") @db.VarChar(40)
+  coverAttribution String?        @db.VarChar(60)
   translations    BookTranslation[]
   chapters        Chapter[]
+  readingProgress BookReadingProgress[]
+  bookmarks       BookBookmark[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -201,6 +219,8 @@ model User {
   bookLanguage        Language?
   isActive            Boolean      @default(true)
   sessions            Session[]
+  readingProgress     BookReadingProgress[]
+  bookBookmarks       BookBookmark[]
   createdContent      ContentItem[] @relation("ContentCreator")
   updatedContent      ContentItem[] @relation("ContentUpdater")
   mediaAssets         MediaAsset[]
@@ -221,6 +241,34 @@ model Session {
 
   @@index([userId, expiresAt])
   @@index([expiresAt])
+}
+
+model BookReadingProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  lastPage  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, bookId])
+  @@index([userId, updatedAt])
+}
+
+model BookBookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  page      Int
+  label     String?  @db.VarChar(180)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, bookId, page])
+  @@index([userId, bookId, page])
 }
 
 model SitePageView {

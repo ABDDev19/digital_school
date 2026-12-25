@@ -2,10 +2,12 @@ import { cloneElement, useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, Check, CircleAlert, FileUp, FolderTree, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import PageTitle from "../components/PageTitle.jsx";
 import Button from "../components/Button.jsx";
+import BookCover from "../components/BookCover.jsx";
 import { useApp } from "../context/AppContext.jsx";
 import { apiRequest } from "../lib/api.js";
 import { bookAssetUrl, discardBookUpload, uploadBookFile } from "../lib/bookUploads.js";
 import { languageLabels, libraryText } from "../lib/libraryCopy.js";
+import textbookImport from "../../data/afghan-textbooks.import.json";
 
 const languages = ["en", "fa", "ps"];
 const statusOptions = ["DRAFT", "PUBLISHED", "ARCHIVED"];
@@ -46,6 +48,7 @@ export function AdminBooksPage() {
   const [editor, setEditor] = useState(null);
   const [subjectEditor, setSubjectEditor] = useState(false);
   const [contentBook, setContentBook] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
@@ -77,7 +80,7 @@ export function AdminBooksPage() {
   };
 
   return <div className="space-y-6">
-    <PageTitle eyebrow={t("books")} title={t("adminTitle")} description={t("adminIntro")} actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setSubjectEditor(true)} icon={Plus}>{t("createSubject")}</Button><Button onClick={() => setEditor({ mode: "create", item: null })} icon={Plus}>{t("addBook")}</Button></div>} />
+    <PageTitle eyebrow={t("books")} title={t("adminTitle")} description={t("adminIntro")} actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setImportOpen(true)} icon={FolderTree}>{t("importCatalog")}</Button><Button variant="outline" onClick={() => setSubjectEditor(true)} icon={Plus}>{t("createSubject")}</Button><Button onClick={() => setEditor({ mode: "create", item: null })} icon={Plus}>{t("addBook")}</Button></div>} />
     {notice && <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><Check size={16} />{notice}<button className="ms-auto" aria-label={t("cancel")} onClick={() => setNotice("")}><X size={15} /></button></div>}
     {error && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900"><div className="flex items-start gap-3"><CircleAlert size={18} className="mt-0.5" /><div><b>{t("errorTitle")}</b><p className="mb-0 mt-1">{error.includes("same-origin /api") || error.includes("VITE_API_URL") ? t("apiSetup") : error}</p></div><button className="ms-auto rounded-lg bg-white p-2" onClick={refresh} aria-label={t("retry")}><RefreshCw size={15} /></button></div></div>}
     <p className="flex items-start gap-2 rounded-2xl border border-[#efdb9e] bg-[#fff7dd] px-4 py-3 text-xs leading-5 text-[#6c5721]"><ShieldCheck size={16} className="mt-0.5" />{t("rightsNotice")}</p>
@@ -93,8 +96,8 @@ export function AdminBooksPage() {
           const chosen = translated[language]?.title || translated.en.title || translated.fa.title || translated.ps.title || book.slug;
           const subjectName = book.gradeSubject?.subject?.translations?.find((row) => languageEnum(row.language) === language)?.name || book.gradeSubject?.subject?.translations?.[0]?.name || "—";
           return <article key={book.id} className="grid gap-4 p-4 md:grid-cols-[72px_minmax(0,1fr)_auto] md:items-center md:p-5">
-            <div className="grid h-[72px] w-[72px] place-items-center overflow-hidden rounded-2xl bg-[#eee8fb] text-[#6654a6]">{book.coverStorageKey || book.coverUrl ? <img src={bookAssetUrl(book, "cover")} alt="" className="h-full w-full object-cover" /> : <BookOpen size={27} />}</div>
-            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="m-0 truncate text-lg font-bold text-[#32264d]">{chosen}</h2><StatusPill status={book.status} language={language} /></div><p className="mb-0 mt-1 text-sm text-[#766b86]">{t("gradeLabel", { grade: book.gradeSubject?.grade?.number })} · {subjectName} · {languageLabels[language]?.[languageEnum(book.contentLanguage)]}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#766b86]"><span>{book._count?.chapters || 0} {t("chapters").toLowerCase()}</span><span>{t("rightsStatus")}: {t(book.rightsStatus === "LINK_ONLY" ? "linkOnly" : book.rightsStatus === "AUTHORIZED" ? "authorized" : book.rightsStatus === "PUBLIC_DOMAIN" ? "publicDomain" : "unreviewed")}</span></div></div>
+            <div className="grid h-[72px] w-[72px] place-items-center overflow-hidden rounded-2xl bg-[#eee8fb] text-[#6654a6]">{book.coverStorageKey || book.coverUrl ? <img src={bookAssetUrl(book, "cover")} alt="" className="h-full w-full object-cover" /> : <BookCover title={chosen} subject={subjectName} grade={book.gradeSubject?.grade?.number} contentLanguage={languageEnum(book.contentLanguage)} language={language} className="h-full w-full rounded-none text-[6px]" />}</div>
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="m-0 truncate text-lg font-bold text-[#32264d]">{chosen}</h2><StatusPill status={book.status} language={language} /></div><p className="mb-0 mt-1 text-sm text-[#766b86]">{t("gradeLabel", { grade: book.gradeSubject?.grade?.number })} · {subjectName} · {languageLabels[language]?.[languageEnum(book.contentLanguage)]}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#766b86]"><span>{t(`bookType_${book.bookType || "textbook"}`)}</span><span>{book._count?.chapters || 0} {t("chapters").toLowerCase()}</span><span>{t("rightsStatus")}: {t(book.rightsStatus === "LINK_ONLY" ? "linkOnly" : book.rightsStatus === "AUTHORIZED" ? "authorized" : book.rightsStatus === "PUBLIC_DOMAIN" ? "publicDomain" : "unreviewed")}</span>{book.externalSourceId && <span>{t("catalogVerification")}: {t(`verification_${String(book.pdfVerificationStatus || "PENDING").toLowerCase()}`)}</span>}{book.coverAttribution && <span>{t("designedCover")}</span>}</div></div>
             <div className="flex flex-wrap gap-2 md:justify-end"><button onClick={() => setContentBook(book)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#ded4e7] px-3 text-xs font-bold text-[#6654a6] hover:bg-[#f6f1fb]"><FolderTree size={15} />{t("manageContent")}</button><button onClick={() => setEditor({ mode: "edit", item: book })} aria-label={t("editBook")} className="grid h-10 w-10 place-items-center rounded-xl border border-[#ded4e7] text-[#6654a6] hover:bg-[#f6f1fb]"><Pencil size={15} /></button><button onClick={() => remove(book)} aria-label={t("delete")} className="grid h-10 w-10 place-items-center rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50"><Trash2 size={15} /></button></div>
           </article>;
         })}
@@ -103,7 +106,79 @@ export function AdminBooksPage() {
     {editor && <BookEditor item={editor.item} grades={catalog.grades} subjects={catalog.subjects} language={language} onClose={() => setEditor(null)} onSaved={async () => { setEditor(null); setNotice(t("saved")); await refresh(); }} />}
     {subjectEditor && <SubjectEditor language={language} onClose={() => setSubjectEditor(false)} onSaved={async () => { setSubjectEditor(false); setNotice(t("saved")); await refresh(); }} />}
     {contentBook && <BookContentsManager bookId={contentBook.id} language={language} onClose={() => setContentBook(null)} />}
+    {importOpen && <BookCatalogImportModal language={language} onClose={() => setImportOpen(false)} onImported={async (result) => { setImportOpen(false); setNotice(t("catalogImportComplete", { created: result.createdCount, updated: result.updatedCount })); await refresh(); }} />}
   </div>;
+}
+
+function BookCatalogImportModal({ language, onClose, onImported }) {
+  const t = (key, values) => libraryText(language, key, values);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const books = textbookImport.books || [];
+  const eligible = books.filter((book) => book.importEligible && ["fa", "ps"].includes(book.language));
+  const filtered = books.filter((book) => {
+    const title = Object.values(book.title || {}).join(" ");
+    const haystack = `${title} ${book.subject} ${book.bookType} ${book.grade} ${book.language}`.toLowerCase();
+    return haystack.includes(query.trim().toLowerCase());
+  });
+  const countsBy = (key) => Object.entries(eligible.reduce((counts, book) => {
+    const value = key === "grade" ? (book.grade ?? "?") : book[key] || "unknown";
+    counts[value] = (counts[value] || 0) + 1;
+    return counts;
+  }, {})).sort(([a], [b]) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+  const countLabel = (key, value) => {
+    if (key === "language") return languageLabels[language]?.[value] || value;
+    if (key === "bookType") return t(`bookType_${value}`);
+    if (key === "subject") {
+      const names = eligible.find((book) => book.subject === value)?.subjectTitle;
+      return names?.[language] || names?.fa || value;
+    }
+    return value;
+  };
+
+  async function importRecords() {
+    if (!window.confirm(t("confirmCatalogImport", { count: eligible.length }))) return;
+    setBusy(true); setProgress(0); setError(""); setResult(null);
+    const totals = { createdCount: 0, updatedCount: 0 };
+    const batchSize = 50;
+    try {
+      for (let start = 0; start < eligible.length; start += batchSize) {
+        const records = eligible.slice(start, start + batchSize);
+        const response = await apiRequest("/api/admin/library/import", { method: "POST", body: { records } });
+        totals.createdCount += response.createdCount || 0;
+        totals.updatedCount += response.updatedCount || 0;
+        setProgress(Math.min(start + records.length, eligible.length));
+      }
+      setResult(totals);
+      await onImported(totals);
+    } catch (reason) {
+      setError(reason?.message || t("catalogImportFailed"));
+    } finally { setBusy(false); }
+  }
+
+  return <Modal title={t("catalogImportTitle")} onClose={busy ? () => {} : onClose} language={language} wide>
+    <div className="grid gap-4">
+      <p className="m-0 text-sm leading-6 text-[#766b86]">{t("catalogImportIntro")}</p>
+      <div className="grid gap-2 rounded-2xl border border-[#efdb9e] bg-[#fff7dd] p-4 text-sm text-[#6c5721]"><p className="m-0 font-bold">{t("catalogRightsTitle")}</p><p className="m-0 leading-6">{t("catalogRightsNotice")}</p></div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {[["catalogDiscovered", books.length], ["catalogImportable", eligible.length], ["catalogVerified", books.filter((book) => book.verification?.status === "verified").length], ["catalogBroken", books.filter((book) => book.verification?.status === "broken").length], ["catalogPending", books.filter((book) => book.verification?.status === "pending").length], ["catalogDuplicates", textbookImport.summary?.duplicateLinksMerged || 0]].map(([key, value]) => <div key={key} className="rounded-2xl border border-[#eadfcf] bg-white p-3"><small className="block text-[#766b86]">{t(key)}</small><b className="mt-1 block text-xl text-[#32264d]">{value.toLocaleString(language)}</b></div>)}
+      </div>
+      <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">{t("catalogWarnings", { missing: books.filter((book) => !book.pdfSourceUrl).length, broken: books.filter((book) => book.verification?.status === "broken").length, pending: books.filter((book) => book.verification?.status === "pending").length, invalid: textbookImport.summary?.invalidPdfUrls || 0, duplicates: textbookImport.summary?.duplicateLinksMerged || 0, metadata: books.filter((book) => !["fa", "ps"].includes(book.language) || !Number.isInteger(book.grade) || !book.title?.[book.language]).length })}</p>
+      <div className="grid gap-3 rounded-2xl border border-[#eadfcf] bg-[#fffaf2] p-4 md:grid-cols-2 xl:grid-cols-4">
+        {[['grade', 'catalogByGrade'], ['language', 'catalogByLanguage'], ['subject', 'catalogBySubject'], ['bookType', 'catalogByType']].map(([key, label]) => <div key={key}><b className="text-xs text-[#6654a6]">{t(label)}</b><div className="mt-2 flex flex-wrap gap-1.5">{countsBy(key).map(([value, count]) => <span key={value} className="rounded-full bg-white px-2.5 py-1 text-[11px] text-[#493b64]">{countLabel(key, value)}: {count}</span>)}</div></div>)}
+      </div>
+      <label className="relative"><Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8b8293]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("catalogSearch")} className="w-full rounded-xl border border-[#e7deeb] bg-white py-3 pe-3 ps-10 text-sm outline-none focus:border-[#6654a6]" /></label>
+      <div className="max-h-64 overflow-auto rounded-2xl border border-[#eadfcf]"><table className="w-full min-w-[560px] text-start text-xs"><thead className="sticky top-0 bg-[#fff7eb] text-[#6654a6]"><tr><th className="p-3">{t("title")}</th><th className="p-3">{t("grade")}</th><th className="p-3">{t("contentLanguage")}</th><th className="p-3">{t("catalogBookType")}</th><th className="p-3">{t("catalogVerification")}</th></tr></thead><tbody>{filtered.slice(0, 100).map((book) => <tr key={book.externalSourceId} className="border-t border-[#eee5d9] text-[#493b64]"><td className="max-w-64 truncate p-3" dir="auto">{book.title?.[book.language] || Object.values(book.title || {})[0] || book.externalSourceId}</td><td className="p-3">{book.grade ?? "—"}</td><td className="p-3">{languageLabels[language]?.[book.language] || book.language}</td><td className="p-3">{t(`bookType_${book.bookType}`)}</td><td className="p-3">{t(`verification_${book.verification?.status || "pending"}`)}</td></tr>)}</tbody></table></div>
+      {filtered.length > 100 && <p className="m-0 text-xs text-[#766b86]">{t("catalogPreviewLimit", { count: filtered.length })}</p>}
+      {busy && <div className="rounded-xl bg-[#f6f1fb] p-3 text-sm text-[#493b64]" role="status">{t("catalogImportProgress", { current: progress, total: eligible.length })}</div>}
+      {error && <p className="m-0 rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
+      {result && <p className="m-0 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{t("catalogImportComplete", { created: result.createdCount, updated: result.updatedCount })}</p>}
+      <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="rounded-xl border border-[#ded4e7] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">{t("cancel")}</button><button type="button" disabled={busy || eligible.length === 0} onClick={importRecords} className="inline-flex items-center gap-2 rounded-xl bg-[#6654a6] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <FolderTree size={16} />}{busy ? t("catalogImportProgress", { current: progress, total: eligible.length }) : t("catalogImportAction", { count: eligible.length })}</button></div>
+    </div>
+  </Modal>;
 }
 
 function BookEditor({ item, grades, subjects, language, onClose, onSaved }) {
@@ -167,7 +242,6 @@ function BookEditor({ item, grades, subjects, language, onClose, onSaved }) {
         publicationInfo: form.publicationInfo.trim() || null,
         coverUrl: coverFile ? null : form.coverUrl.trim() || null,
         coverStorageKey: coverStorageKey || null,
-        documentUrl: documentFile ? null : form.documentUrl.trim() || null,
         documentStorageKey: documentStorageKey || null,
         sourceUrl: form.sourceUrl.trim() || null,
         translations,
@@ -183,6 +257,7 @@ function BookEditor({ item, grades, subjects, language, onClose, onSaved }) {
 
   return <Modal title={item ? t("editBook") : t("addBook")} onClose={onClose} language={language}>
     <form className="grid gap-4" onSubmit={submit}>
+      {item?.externalSourceId && <div className="rounded-2xl border border-[#efdb9e] bg-[#fff7dd] p-4 text-xs leading-5 text-[#6c5721]"><b>{t("sourceCatalogRecord")}</b><p className="mb-2 mt-1">{t("pdfVerification")}: {t(`verification_${String(item.pdfVerificationStatus || "PENDING").toLowerCase()}`)}{item.pdfHttpStatus ? ` · HTTP ${item.pdfHttpStatus}` : ""}{item.pdfFileSizeBytes ? ` · ${(item.pdfFileSizeBytes / (1024 * 1024)).toFixed(1)} MB` : ""}</p><div className="flex flex-wrap gap-3">{item.sourcePageUrl && <a href={item.sourcePageUrl} target="_blank" rel="noreferrer" className="underline">{t("sourcePage")}</a>}{item.pdfSourceUrl && <a href={item.pdfSourceUrl} target="_blank" rel="noreferrer" className="underline">{t("sourcePdf")}</a>}</div><p className="mb-0 mt-2">{t("catalogRightsNotice")}</p></div>}
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField label={t("grade")}><select required value={form.gradeNumber} onChange={(event) => update("gradeNumber", event.target.value)}><option value="">—</option>{grades.map((grade) => <option key={grade.id} value={grade.number}>{t("gradeLabel").replace("{grade}", grade.number.toLocaleString(language))}</option>)}</select></TextField>
         <TextField label={t("subject")}><select required value={form.subjectId} onChange={(event) => update("subjectId", event.target.value)}><option value="">—</option>{subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.translations?.find((row) => languageEnum(row.language) === language)?.name || subject.translations?.[0]?.name || subject.slug}</option>)}</select></TextField>
@@ -195,7 +270,6 @@ function BookEditor({ item, grades, subjects, language, onClose, onSaved }) {
         <TextField label={t("coverUpload")}><input type="file" accept="image/png,image/jpeg,image/webp" disabled={!(["AUTHORIZED", "PUBLIC_DOMAIN"].includes(form.rightsStatus))} onChange={(event) => { const file = event.target.files?.[0] || null; setCoverFile(file); if (file) update("coverUrl", ""); }} /></TextField>
         <TextField label={t("documentUpload")}><input type="file" accept="application/pdf,.pdf" disabled={!(["AUTHORIZED", "PUBLIC_DOMAIN"].includes(form.rightsStatus))} onChange={(event) => { const file = event.target.files?.[0] || null; setDocumentFile(file); if (file) update("documentUrl", ""); }} /></TextField>
         <TextField label={t("coverUrl")}><input type="url" value={form.coverUrl} onChange={(event) => { update("coverUrl", event.target.value); if (event.target.value) update("coverStorageKey", null); }} /></TextField>
-        <TextField label={t("documentUrl")}><input type="url" value={form.documentUrl} onChange={(event) => { update("documentUrl", event.target.value); if (event.target.value) update("documentStorageKey", null); }} /></TextField>
         <TextField label={t("sourceUrl")}><input type="url" value={form.sourceUrl} onChange={(event) => update("sourceUrl", event.target.value)} /></TextField>
         <TextField label={t("publicationInfo")}><input value={form.publicationInfo} onChange={(event) => update("publicationInfo", event.target.value)} /></TextField>
       </div>

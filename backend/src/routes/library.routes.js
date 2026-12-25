@@ -4,6 +4,7 @@ import { del, issueSignedToken, presignUrl } from "@vercel/blob";
 import { handleUploadPresigned } from "@vercel/blob/client";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/errors.js";
+import { isApprovedAfghanPdfUrl } from "../lib/textbook-import.js";
 import { optionalAuth, requireRole } from "../middleware/auth.js";
 
 const router = Router();
@@ -11,6 +12,7 @@ const languageMap = { en: "EN", fa: "FA", ps: "PS" };
 const languageSchema = z.enum(["en", "fa", "ps"]);
 const statusSchema = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);
 const rightsSchema = z.enum(["UNREVIEWED", "LINK_ONLY", "AUTHORIZED", "PUBLIC_DOMAIN"]);
+const pdfVerificationSchema = z.enum(["PENDING", "VERIFIED", "BROKEN"]);
 const secureUrl = z.string().url().max(2048).refine((value) => new URL(value).protocol === "https:", "Use an HTTPS link.");
 const coverStorageKeySchema = z.string().trim().min(1).max(512).regex(/^library\/covers\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp)$/i, "Use an uploaded cover image.");
 const documentStorageKeySchema = z.string().trim().min(1).max(512).regex(/^library\/documents\/[A-Za-z0-9][A-Za-z0-9._-]*\.pdf$/i, "Use an uploaded PDF.");
@@ -47,8 +49,8 @@ function validatePublish(values, context) {
   if (values.status === "PUBLISHED" && values.rightsStatus === "UNREVIEWED") {
     context.addIssue({ code: "custom", path: ["rightsStatus"], message: "Review the source and distribution rights before publishing." });
   }
-  if (values.status === "PUBLISHED" && !values.documentUrl && !values.documentStorageKey) {
-    context.addIssue({ code: "custom", path: ["documentUrl"], message: "Add an approved PDF or book link before publishing." });
+  if (values.status === "PUBLISHED" && !values.documentStorageKey) {
+    context.addIssue({ code: "custom", path: ["documentStorageKey"], message: "Upload an approved PDF to Little Academy private storage before publishing." });
   }
   if (values.documentUrl && values.rightsStatus === "UNREVIEWED") {
     context.addIssue({ code: "custom", path: ["documentUrl"], message: "A document link needs a reviewed rights status." });
@@ -146,6 +148,31 @@ const lessonSchema = z.object({
 });
 const patchLessonSchema = lessonSchema.partial().refine((value) => Object.keys(value).length > 0, "Provide at least one field to update.");
 
+const importedBookSchema = z.object({
+  externalSourceId: z.string().trim().regex(/^afg-[a-f0-9]{20}$/),
+  title: z.record(z.enum(["en", "fa", "ps"]), z.string().trim().min(1).max(220)).refine((titles) => Object.keys(titles).length > 0),
+  language: z.enum(["fa", "ps"]),
+  grade: z.number().int().min(1).max(12),
+  subject: z.string().trim().min(2).max(140).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  subjectTitle: z.record(z.enum(["en", "fa", "ps"]), z.string().trim().min(1).max(180)).optional(),
+  bookType: z.string().trim().min(2).max(40).regex(/^[a-z0-9-]+$/),
+  publisher: z.string().trim().max(180).optional(),
+  pdfSourceUrl: secureUrl.refine(isApprovedAfghanPdfUrl, "Use a PDF URL from an approved source."),
+  sourcePageUrl: secureUrl.refine((value) => ["moe.gov.af", "www.moe.gov.af", "github.com"].includes(new URL(value).hostname), "Use an approved source catalog page."),
+  verification: z.object({
+    status: z.enum(["verified", "broken", "pending"]),
+    checkedAt: z.string().datetime(),
+    httpStatus: z.number().int().min(100).max(599).nullable(),
+    contentType: z.string().max(160).nullable(),
+    fileSizeBytes: z.number().int().nonnegative().nullable(),
+  }),
+}).superRefine((record, context) => {
+  if (!record.title[record.language]) context.addIssue({ code: "custom", path: ["title", record.language], message: "Include the source-language title." });
+});
+const importBatchSchema = z.object({ records: z.array(importedBookSchema).min(1).max(50) });
+const readingProgressSchema = z.object({ page: z.number().int().min(1).max(100_000) });
+const bookmarkSchema = z.object({ page: z.number().int().min(1).max(100_000), label: z.string().trim().max(180).optional().nullable() });
+
 function translatedCreates(translations) {
   return translations.map(({ language, ...fields }) => ({ ...fields, language: languageMap[language] }));
 }
@@ -201,24 +228,29 @@ function requirePreferredBookLanguage(req, contentLanguage) {
 }
 
 function publicBook(item, language) {
-  const translation = item.translations?.find((entry) => entry.language === languageMap[language]) ?? null;
-  const { gradeSubject, translations, coverStorageKey, documentStorageKey, ...book } = item;
+  const translation = item.translations?.find((entry) => entry.language === languageMap[language])
+    ?? item.translations?.find((entry) => entry.language === item.contentLanguage)
+    ?? item.translations?.[0]
+    ?? null;
+  const { gradeSubject, translations, coverStorageKey, documentStorageKey, sourceUrl, sourcePageUrl, pdfSourceUrl, externalSourceId, pdfHttpStatus, pdfContentType, pdfFileSizeBytes, ...book } = item;
   return {
     ...book,
     coverUrl: coverStorageKey ? `/api/books/${encodeURIComponent(book.slug)}/cover` : book.coverUrl,
-    documentUrl: documentStorageKey ? `/api/books/${encodeURIComponent(book.slug)}/document` : book.documentUrl,
+    documentUrl: documentStorageKey ? `/api/books/${encodeURIComponent(book.slug)}/document` : null,
     translation,
     grade: gradeSubject?.grade?.number,
     subject: gradeSubject?.subject ? {
       id: gradeSubject.subject.id,
       slug: gradeSubject.subject.slug,
-      translation: gradeSubject.subject.translations?.[0] ?? null,
+      translation: gradeSubject.subject.translations?.find((entry) => entry.language === languageMap[language])
+        ?? gradeSubject.subject.translations?.find((entry) => entry.language === item.contentLanguage)
+        ?? gradeSubject.subject.translations?.[0]
+        ?? null,
     } : null,
   };
 }
 
 router.get("/grades", async (req, res) => {
-  const language = languageFromQuery(req.query.lang);
   const grades = await prisma.grade.findMany({
     where: {
       gradeSubjects: {
@@ -226,7 +258,7 @@ router.get("/grades", async (req, res) => {
           books: {
             some: {
               status: "PUBLISHED",
-              translations: { some: { language: languageMap[language] } },
+              documentStorageKey: { not: null },
             },
           },
         },
@@ -253,16 +285,22 @@ router.get("/subjects", optionalAuth, async (req, res) => {
           ...(grade ? { grade: { number: grade } } : {}),
           books: { some: {
             status: "PUBLISHED",
+            documentStorageKey: { not: null },
             ...(contentLanguage ? { contentLanguage: languageMap[contentLanguage] } : {}),
-            translations: { some: { language: languageMap[displayLanguage] } },
           } },
         },
       },
     },
-    select: { id: true, slug: true, translations: { where: { language: languageMap[displayLanguage] } } },
+    select: { id: true, slug: true, translations: true },
     orderBy: { slug: "asc" },
   });
-  res.json({ items: subjects.map((subject) => ({ ...subject, translation: subject.translations[0] ?? null })) });
+  res.json({ items: subjects.map((subject) => ({
+    ...subject,
+    translation: subject.translations.find((entry) => entry.language === languageMap[displayLanguage])
+      ?? subject.translations.find((entry) => entry.language === languageMap[contentLanguage])
+      ?? subject.translations[0]
+      ?? null,
+  })) });
 });
 
 router.get("/books", optionalAuth, async (req, res) => {
@@ -280,18 +318,18 @@ router.get("/books", optionalAuth, async (req, res) => {
   const grade = studentGrade(req, query.grade);
   const where = {
     status: "PUBLISHED",
-    translations: { some: { language: languageMap[displayLanguage] } },
+    documentStorageKey: { not: null },
     ...(contentLanguage ? { contentLanguage: languageMap[contentLanguage] } : {}),
     ...(grade ? { gradeSubject: { grade: { number: grade } } } : {}),
     ...(query.subject ? { gradeSubject: { ...(grade ? { grade: { number: grade } } : {}), subject: { slug: query.subject } } } : {}),
-    ...(query.q ? { translations: { some: { language: languageMap[displayLanguage], title: { contains: query.q, mode: "insensitive" } } } } : {}),
+    ...(query.q ? { translations: { some: { title: { contains: query.q, mode: "insensitive" } } } } : {}),
   };
   const [items, total] = await prisma.$transaction([
     prisma.book.findMany({
       where,
       include: {
-        gradeSubject: { include: { grade: { select: { number: true } }, subject: { include: { translations: { where: { language: languageMap[displayLanguage] } } } } } },
-        translations: { where: { language: languageMap[displayLanguage] } },
+        gradeSubject: { include: { grade: { select: { number: true } }, subject: { include: { translations: true } } } },
+        translations: true,
         _count: { select: { chapters: true } },
       },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
@@ -310,12 +348,12 @@ router.get("/books/:slug", optionalAuth, async (req, res) => {
     where: {
       slug: req.params.slug,
       status: "PUBLISHED",
+      documentStorageKey: { not: null },
       ...(contentLanguage ? { contentLanguage: languageMap[contentLanguage] } : {}),
-      translations: { some: { language: languageMap[language] } },
     },
     include: {
-      gradeSubject: { include: { grade: { select: { number: true } }, subject: { include: { translations: { where: { language: languageMap[language] } } } } } },
-      translations: { where: { language: languageMap[language] } },
+      gradeSubject: { include: { grade: { select: { number: true } }, subject: { include: { translations: true } } } },
+      translations: true,
       chapters: {
         where: { status: "PUBLISHED", translations: { some: { language: languageMap[language] } } },
         include: {
@@ -355,12 +393,80 @@ router.get("/books/:slug/cover", optionalAuth, async (req, res) => {
   await redirectToPrivateBlob(res, item.coverStorageKey);
 });
 
-router.get("/books/:slug/document", optionalAuth, async (req, res) => {
+async function readableBookForStudent(req, slug) {
+  const item = await prisma.book.findFirst({
+    where: { slug, status: "PUBLISHED", documentStorageKey: { not: null } },
+    select: {
+      id: true,
+      contentLanguage: true,
+      gradeSubject: { select: { grade: { select: { number: true } } } },
+    },
+  });
+  if (!item) throw new HttpError(404, "This book is not available in the Little Academy reader.", "BOOK_NOT_AVAILABLE");
+  const grade = studentGrade(req, undefined);
+  if (grade && item.gradeSubject?.grade?.number !== grade) {
+    throw new HttpError(403, "This book is outside the grade assigned to your account.", "GRADE_RESTRICTED");
+  }
+  requirePreferredBookLanguage(req, item.contentLanguage);
+  return item;
+}
+
+router.get("/books/:slug/progress", optionalAuth, requireRole("STUDENT"), async (req, res) => {
+  const item = await readableBookForStudent(req, req.params.slug);
+  const progress = await prisma.bookReadingProgress.findUnique({
+    where: { userId_bookId: { userId: req.auth.user.id, bookId: item.id } },
+    select: { lastPage: true, updatedAt: true },
+  });
+  res.json({ progress: progress || { lastPage: 1, updatedAt: null } });
+});
+
+router.put("/books/:slug/progress", optionalAuth, requireRole("STUDENT"), async (req, res) => {
+  const values = readingProgressSchema.parse(req.body);
+  const item = await readableBookForStudent(req, req.params.slug);
+  const progress = await prisma.bookReadingProgress.upsert({
+    where: { userId_bookId: { userId: req.auth.user.id, bookId: item.id } },
+    create: { userId: req.auth.user.id, bookId: item.id, lastPage: values.page },
+    update: { lastPage: values.page },
+    select: { lastPage: true, updatedAt: true },
+  });
+  res.json({ progress });
+});
+
+router.get("/books/:slug/bookmarks", optionalAuth, requireRole("STUDENT"), async (req, res) => {
+  const item = await readableBookForStudent(req, req.params.slug);
+  const bookmarks = await prisma.bookBookmark.findMany({
+    where: { userId: req.auth.user.id, bookId: item.id },
+    orderBy: { page: "asc" },
+    select: { id: true, page: true, label: true, createdAt: true },
+  });
+  res.json({ bookmarks });
+});
+
+router.post("/books/:slug/bookmarks", optionalAuth, requireRole("STUDENT"), async (req, res) => {
+  const values = bookmarkSchema.parse(req.body);
+  const item = await readableBookForStudent(req, req.params.slug);
+  const bookmark = await prisma.bookBookmark.upsert({
+    where: { userId_bookId_page: { userId: req.auth.user.id, bookId: item.id, page: values.page } },
+    create: { userId: req.auth.user.id, bookId: item.id, page: values.page, label: values.label || null },
+    update: { label: values.label || null },
+    select: { id: true, page: true, label: true, createdAt: true },
+  });
+  res.status(201).json({ bookmark });
+});
+
+router.delete("/books/:slug/bookmarks/:page", optionalAuth, requireRole("STUDENT"), async (req, res) => {
+  const item = await readableBookForStudent(req, req.params.slug);
+  const page = z.coerce.number().int().min(1).max(100_000).parse(req.params.page);
+  await prisma.bookBookmark.deleteMany({ where: { userId: req.auth.user.id, bookId: item.id, page } });
+  res.status(204).end();
+});
+
+router.get("/books/:slug/document", optionalAuth, requireRole("STUDENT", "ADMIN"), async (req, res) => {
   const item = await prisma.book.findUnique({
     where: { slug: req.params.slug },
-    select: { status: true, contentLanguage: true, documentStorageKey: true, gradeSubject: { select: { grade: { select: { number: true } } } } },
+    select: { status: true, rightsStatus: true, contentLanguage: true, documentStorageKey: true, gradeSubject: { select: { grade: { select: { number: true } } } } },
   });
-  if (!item?.documentStorageKey || (item.status !== "PUBLISHED" && req.auth?.user?.role !== "ADMIN")) {
+  if (!item?.documentStorageKey || !["AUTHORIZED", "PUBLIC_DOMAIN"].includes(item.rightsStatus) || (item.status !== "PUBLISHED" && req.auth?.user?.role !== "ADMIN")) {
     throw new HttpError(404, "Book PDF not found.", "ASSET_NOT_FOUND");
   }
   const grade = studentGrade(req, undefined);
@@ -385,6 +491,72 @@ router.get("/admin/library", optionalAuth, requireRole("ADMIN", "EDITOR"), async
     }),
   ]);
   res.json({ grades, subjects, items });
+});
+
+router.post("/admin/library/import", optionalAuth, requireRole("ADMIN", "EDITOR"), async (req, res) => {
+  const { records } = importBatchSchema.parse(req.body);
+  const result = await prisma.$transaction(async (tx) => {
+    let createdCount = 0;
+    let updatedCount = 0;
+    for (const record of records) {
+      const subject = await tx.subject.upsert({
+        where: { slug: record.subject },
+        create: { slug: record.subject },
+        update: {},
+        select: { id: true },
+      });
+      for (const [language, name] of Object.entries(record.subjectTitle || {})) {
+        await tx.subjectTranslation.upsert({
+          where: { subjectId_language: { subjectId: subject.id, language: languageMap[language] } },
+          create: { subjectId: subject.id, language: languageMap[language], name },
+          update: {},
+        });
+      }
+      const grade = await tx.grade.upsert({ where: { number: record.grade }, create: { number: record.grade }, update: {}, select: { id: true } });
+      const gradeSubject = await tx.gradeSubject.upsert({
+        where: { gradeId_subjectId: { gradeId: grade.id, subjectId: subject.id } },
+        create: { gradeId: grade.id, subjectId: subject.id },
+        update: {},
+        select: { id: true },
+      });
+      const titles = Object.entries(record.title).map(([language, title]) => ({ language: languageMap[language], title }));
+      const metadata = {
+        gradeSubjectId: gradeSubject.id,
+        contentLanguage: languageMap[record.language],
+        sourceUrl: record.pdfSourceUrl,
+        externalSourceId: record.externalSourceId,
+        sourcePageUrl: record.sourcePageUrl,
+        pdfSourceUrl: record.pdfSourceUrl,
+        pdfVerificationStatus: record.verification.status.toUpperCase(),
+        pdfVerifiedAt: record.verification.status === "verified" && record.verification.checkedAt ? new Date(record.verification.checkedAt) : null,
+        pdfHttpStatus: record.verification.httpStatus,
+        pdfContentType: record.verification.contentType,
+        pdfFileSizeBytes: record.verification.fileSizeBytes,
+        bookType: record.bookType,
+        publisher: record.publisher || "Afghanistan Ministry of Education",
+      };
+      const existing = await tx.book.findUnique({ where: { externalSourceId: record.externalSourceId }, select: { id: true } });
+      if (existing) {
+        await tx.book.update({ where: { id: existing.id }, data: metadata });
+        updatedCount += 1;
+      } else {
+        await tx.book.create({
+          data: {
+            ...metadata,
+            slug: record.externalSourceId,
+            status: "DRAFT",
+            rightsStatus: "UNREVIEWED",
+            coverAttribution: "LITTLE_ACADEMY_DESIGNED",
+            translations: { create: titles },
+          },
+        });
+        createdCount += 1;
+      }
+    }
+    await writeAudit(tx, req, "IMPORT", "BOOK_CATALOG", null, { createdCount, updatedCount, source: "Afghan Ministry catalog" });
+    return { createdCount, updatedCount };
+  }, { timeout: 30_000 });
+  res.json({ ...result, total: records.length });
 });
 
 router.post("/admin/library/upload", optionalAuth, requireRole("ADMIN"), async (req, res) => {
@@ -513,8 +685,8 @@ router.patch("/admin/library/books/:id", optionalAuth, requireRole("ADMIN", "EDI
     if ((values.documentUrl ?? existing.documentUrl) && rightsStatus === "UNREVIEWED") {
       throw new HttpError(422, "A document link needs a reviewed rights status.", "RIGHTS_REVIEW_REQUIRED");
     }
-    if (nextStatus === "PUBLISHED" && !nextDocumentUrl && !nextDocumentStorageKey) {
-      throw new HttpError(422, "Add an approved book link before publishing.", "DOCUMENT_LINK_REQUIRED");
+    if (nextStatus === "PUBLISHED" && !nextDocumentStorageKey) {
+      throw new HttpError(422, "Upload an approved PDF to Little Academy private storage before publishing.", "DOCUMENT_UPLOAD_REQUIRED");
     }
     if (nextDocumentStorageKey && !["AUTHORIZED", "PUBLIC_DOMAIN"].includes(rightsStatus)) {
       throw new HttpError(422, "Uploading a PDF requires confirmed permission or public-domain status.", "RIGHTS_REVIEW_REQUIRED");

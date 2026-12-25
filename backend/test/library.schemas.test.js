@@ -19,17 +19,17 @@ test("an unreviewed source can be saved as a draft without a public document lin
   assert.equal(result.success, true);
 });
 
-test("a published book requires all website translations, an approved PDF or link, and reviewed rights", () => {
+test("a published book requires all website translations, a private PDF, and reviewed rights", () => {
   const candidate = baseBook();
   candidate.status = "PUBLISHED";
   const result = createBookSchema.safeParse(candidate);
   assert.equal(result.success, false);
   assert.ok(result.error.issues.some((issue) => issue.path[0] === "translations"));
   assert.ok(result.error.issues.some((issue) => issue.path[0] === "rightsStatus"));
-  assert.ok(result.error.issues.some((issue) => issue.path[0] === "documentUrl"));
+  assert.ok(result.error.issues.some((issue) => issue.path[0] === "documentStorageKey"));
 });
 
-test("a link-only book with complete metadata and an HTTPS document link can be published", () => {
+test("an external link cannot substitute for a Little Academy hosted PDF", () => {
   const candidate = {
     ...baseBook(),
     status: "PUBLISHED",
@@ -42,7 +42,8 @@ test("a link-only book with complete metadata and an HTTPS document link can be 
     ],
   };
   const result = createBookSchema.safeParse(candidate);
-  assert.equal(result.success, true);
+  assert.equal(result.success, false);
+  assert.ok(result.error.issues.some((issue) => issue.path[0] === "documentStorageKey"));
 });
 
 test("unreviewed document links are rejected", () => {

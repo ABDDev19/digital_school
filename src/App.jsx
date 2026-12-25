@@ -31,6 +31,7 @@ const ContactPage = publicPage("ContactPage");
 const AuthPage = lazyNamed(() => import("./pages/AuthPage.jsx"), "AuthPage");
 const StudentBookDetailPage = bookPage("StudentBookDetailPage");
 const StudentBooksPage = bookPage("StudentBooksPage");
+const StudentBookReaderPage = bookPage("StudentBookReaderPage");
 const StudentDashboard = studentContentPage("StudentDashboard");
 const StudentLearning = studentContentPage("StudentLearning");
 const StudentSubjects = studentContentPage("StudentSubjects");
@@ -107,6 +108,7 @@ function App() {
               <Route path="dashboard" element={<StudentDashboard />} />
               <Route path="learning" element={<StudentLearning />} />
               <Route path="books" element={<StudentBooksPage />} />
+              <Route path="books/:slug/read" element={<StudentBookReaderPage />} />
               <Route path="books/:slug" element={<StudentBookDetailPage />} />
               <Route path="grades" element={<StudentLearning />} />
               <Route path="subjects" element={<StudentSubjects />} />

@@ -36,7 +36,7 @@ Student registration and progress are still prototype flows. Do not use the loca
 
 ## Book library
 
-The admin book tools live at /admin/books; the student library lives at /student/books. Published books require English, Dari, and Pashto metadata, an approved document, and a reviewed rights status. Covers and authorized PDFs upload to private Vercel Blob storage; students receive short-lived access only for published books. A rights-unreviewed Ministry of Education candidate remains a draft and is not copied or distributed.
+The admin book tools live at /admin/books; the student library lives at /student/books. Published books require English, Dari, and Pashto metadata, a permitted PDF uploaded to Little Academy private storage, and a reviewed rights status. The student reader opens inside the Little Academy layout and saves page progress/bookmarks per student. The Afghan source catalog is generated with `node scripts/build-afghan-textbooks-catalog.mjs` and can be previewed/imported in the existing admin book screen. Imports add draft metadata only; they do not download or publish Ministry PDFs.
 
 See docs/README.md for the current scope and phase plan.
 

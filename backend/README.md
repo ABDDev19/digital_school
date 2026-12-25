@@ -22,13 +22,13 @@ GET /api/health checks the API and database connection.
 - /api/admin/media for media metadata only
 - /api/admin/settings and /api/admin/dashboard
 
-Books, chapters, and lessons support CRUD endpoints documented in ../docs/BOOK_LIBRARY.md. API-side role checks protect admin routes. Publishing requires three language translations and reviewed rights. Student book requests with a valid session are restricted to the grade stored on the account.
+Books, chapters, and lessons support CRUD endpoints documented in ../docs/BOOK_LIBRARY.md. API-side role checks protect admin routes. Publishing requires three language translations, reviewed rights, and a permitted PDF in private Little Academy storage. Student book APIs only return locally stored, published books and restrict access to the grade and book language on the account.
 
 External games keep their original URL, optional official embed URL, playback method, and embedding permission in the existing content JSON. Embedded playback requires HTTPS, an admin-marked allowed permission, and an embed host matching the original host or a hostname listed in `GAME_EMBED_ALLOWED_HOSTS`. The frontend's own origin is never accepted as an external embed host. Games with unknown or blocked permission stay external. The app never proxies third-party pages to work around frame restrictions.
 
 ## Data and rights
 
-The seed inserts Grade 1–12 and a single official Grade 1 Pashto book candidate as an unpublished, rights-unreviewed draft. It has no student document link. Do not copy or host textbook PDFs unless permission is confirmed. Covers and authorized PDFs use a private Vercel Blob store. The upload route is available only to an administrator, and the API returns a short-lived file URL only for published books.
+The seed inserts Grade 1–12 and a single official Grade 1 Pashto book candidate as an unpublished, rights-unreviewed draft. It has no student document link. Do not copy or host textbook PDFs unless permission is confirmed. Covers and authorized PDFs use a private Vercel Blob store. The upload route is available only to an administrator, and the API returns a short-lived file URL only through the authenticated in-app reader for eligible books. Catalog metadata is imported in draft batches with stable source IDs; reimport refreshes source verification without replacing admin-edited translations, rights, publication state, or uploaded files.
 
 ## Verify
 
